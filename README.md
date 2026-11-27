@@ -1,0 +1,70 @@
+# StorySearcher
+
+AI 기반 서사 검색 엔진. 줄거리의 의미적 유사성으로 영화·드라마·도서를 매체 경계 없이 찾는다.
+개인 프로젝트, 3개월(주 10시간), 학습 우선. 기획·설계는 2026-11-27에 확정했고 현재 **Phase 0(데이터 PoC)** 진행 중이다.
+
+## 폴더 구조
+
+```
+storysearcher/
+├── README.md            이 파일. 폴더·파일 안내
+├── .gitignore           비밀값·가상환경·캐시 원본 제외
+├── _docs/               기획·설계 문서와 데브로그
+│   └── dev-log/         날짜별 작업 기록 (YYYY-MM-DD.md)
+└── poc/                 Phase 0 데이터 PoC (줄거리 확보율 측정)
+    ├── seed.csv
+    ├── collect_wiki.py
+    ├── collect_namu.py
+    ├── pyproject.toml / uv.lock
+    ├── .env             (git 제외) 수집용 연락처
+    └── data/
+```
+
+## `_docs/` — 기획·설계 문서
+문서의 기준은 `DECISIONS.md`이며, 변경은 새 결정 ID로 추가한다. 읽는 순서는 `_docs/README.md`에 있다.
+
+| 파일 | 역할 |
+|---|---|
+| `README.md` | 문서 목차, 표기 규칙, 일관성 검토 결과 |
+| `PRD.md` | 무엇을·왜·어디까지 만드는가 |
+| `DECISIONS.md` | 확정 결정 D-001~D-025와 근거 (모든 문서의 기준) |
+| `ROADMAP.md` | Phase 0~4 시간 배분, 완료 게이트, 축소 순서 |
+| `ARCHITECTURE.md` | 모듈형 모놀리스 구성, 모듈 책임 |
+| `DATA_PIPELINE.md` | 수집→정규화→적재 흐름, Phase 0 PoC 설계와 통과 기준 |
+| `DATA_MODEL.md` | DB 모델 |
+| `DATA_SOURCES.md` | 데이터 소스 조사 결과 |
+| `DATA_LICENSES.md` | 소스별 라이선스 태그 (법적 판단 아님) |
+| `AI_SEARCH.md` | 임베딩·검색·Hybrid·Reranking·RAG 설계 |
+| `EVALUATION.md` | 평가셋·지표(nDCG/MRR 등) |
+| `API_SPEC.md` | 검색 API 명세 |
+| `LEARNING_PLAN.md` | Phase별 학습 단위와 완료 조건 |
+| `MOBILE_SPEC.md` | 모바일 앱 골격(3개월 범위 밖) |
+| `OPEN_QUESTIONS.md` | 미결·미확인 항목과 기술 검증 가설 |
+| `dev-log/` | 날짜별 개발 일지 |
+
+## `poc/` — Phase 0 데이터 PoC
+샘플 100편의 줄거리를 합법적으로, 충분히(150단어 이상) 확보할 수 있는지 소스별로 측정한다. 통과 기준은 영화·드라마, 영문 소설 각 70%.
+
+| 파일·폴더 | 역할 |
+|---|---|
+| `seed.csv` | 샘플 100편 목록(영화 40, 드라마 30, 영문 소설 20, 국내 도서 10). 열: id, type, title, wiki_title, year, country, tier. UTF-8 BOM(Excel용) |
+| `collect_wiki.py` | 영문 Wikipedia API로 줄거리 수집. 줄거리 섹션 추출과 확보율 계산(strict/broad). 1초 간격, 원본 캐시 |
+| `collect_namu.py` | 나무위키 비교 실험. 한국 드라마 9편 대상, `/줄거리` 하위 문서 추적. 3초 간격, 원본 캐시 |
+| `pyproject.toml`, `uv.lock` | `uv` 의존성(httpx, beautifulsoup4)과 고정 버전 |
+| `.env` | `WIKI_CONTACT` (Wikimedia User-Agent용 연락처). **git에 올리지 않는다** |
+| `data/wiki_results.csv` | Wikipedia 측정 결과(작품별 줄거리 단어 수, 상태) |
+| `data/wiki_raw/` | Wikipedia 원본 JSON과 추출 텍스트(`.plot.txt`, `.broad.txt`). git 제외 |
+| `data/namu_results.csv` | 나무위키 측정 결과 |
+| `data/namu_raw/` | 나무위키 원본 HTML 캐시. git 제외, 비공개 PoC 용도 |
+
+### 실행
+```
+cd poc
+uv run python collect_wiki.py    # Wikipedia 수집·측정 (캐시가 있으면 재호출 안 함)
+uv run python collect_namu.py    # 나무위키 비교
+```
+`.env`에 `WIKI_CONTACT=<연락처 URL>`이 있어야 한다. Windows 콘솔에서는 `PYTHONUTF8=1`을 붙인다.
+
+## 주의
+- API 키·연락처 등 민감 정보는 `.env`로만 관리하고 문서·코드에 쓰지 않는다.
+- 나무위키 데이터는 CC BY-NC-SA 계열이며 약관 전체는 미확인(Q-104). 비공개 학습·평가용으로만 쓴다.

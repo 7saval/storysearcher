@@ -1,0 +1,101 @@
+﻿id,type,title,wiki_title,year,country,tier
+M01,movie,기생충,Parasite (2019 film),2019,KR,popular
+M02,movie,올드보이,Oldboy (2003 film),2003,KR,popular
+M03,movie,살인의 추억,Memories of Murder,2003,KR,popular
+M04,movie,부산행,Train to Busan,2016,KR,popular
+M05,movie,괴물,The Host (2006 film),2006,KR,popular
+M06,movie,아가씨,The Handmaiden,2016,KR,popular
+M07,movie,버닝,Burning (2018 film),2018,KR,minor
+M08,movie,박쥐,Thirst (2009 film),2009,KR,minor
+M09,movie,마더,Mother (2009 film),2009,KR,minor
+M10,movie,밀양,Secret Sunshine,2007,KR,minor
+M11,movie,시,Poetry (film),2010,KR,minor
+M12,movie,지구를 지켜라!,Save the Green Planet!,2003,KR,minor
+M13,movie,The Shawshank Redemption,The Shawshank Redemption,1994,US,popular
+M14,movie,Inception,Inception,2010,US,popular
+M15,movie,Interstellar,Interstellar (film),2014,US,popular
+M16,movie,The Godfather,The Godfather,1972,US,popular
+M17,movie,Pulp Fiction,Pulp Fiction,1994,US,popular
+M18,movie,Fight Club,Fight Club,1999,US,popular
+M19,movie,The Matrix,The Matrix,1999,US,popular
+M20,movie,Memento,Memento (film),2000,US,popular
+M21,movie,Spirited Away,Spirited Away,2001,JP,popular
+M22,movie,Your Name.,Your Name,2016,JP,popular
+M23,movie,Seven Samurai,Seven Samurai,1954,JP,popular
+M24,movie,Rashomon,Rashomon,1950,JP,minor
+M25,movie,Amélie,Amélie,2001,FR,popular
+M26,movie,Pan's Labyrinth,Pan's Labyrinth,2006,ES,popular
+M27,movie,City of God,City of God (2002 film),2002,BR,minor
+M28,movie,Das Leben der Anderen,The Lives of Others,2006,DE,minor
+M29,movie,Eternal Sunshine of the Spotless Mind,Eternal Sunshine of the Spotless Mind,2004,US,popular
+M30,movie,Her,Her (2013 film),2013,US,popular
+M31,movie,Primer,Primer (film),2004,US,minor
+M32,movie,Moon,Moon (2009 film),2009,GB,minor
+M33,movie,Ex Machina,Ex Machina (film),2014,GB,popular
+M34,movie,Arrival,Arrival (film),2016,US,popular
+M35,movie,Mulholland Drive,Mulholland Drive (film),2001,US,minor
+M36,movie,Stalker,Stalker (1979 film),1979,SU,minor
+M37,movie,Sunset Boulevard,Sunset Boulevard (film),1950,US,minor
+M38,movie,The Truman Show,The Truman Show,1998,US,popular
+M39,movie,Groundhog Day,Groundhog Day (film),1993,US,popular
+M40,movie,Coherence,Coherence (film),2013,US,minor
+D01,drama,오징어 게임,Squid Game,2021,KR,popular
+D02,drama,응답하라 1988,Reply 1988,2015,KR,popular
+D03,drama,이태원 클라쓰,Itaewon Class,2020,KR,popular
+D04,drama,사랑의 불시착,Crash Landing on You,2019,KR,popular
+D05,drama,미생,Misaeng: Incomplete Life,2014,KR,popular
+D06,drama,시그널,Signal (South Korean TV series),2016,KR,popular
+D07,drama,나의 아저씨,My Mister,2018,KR,minor
+D08,drama,비밀의 숲,Stranger (TV series),2017,KR,minor
+D09,drama,킹덤,Kingdom (South Korean TV series),2019,KR,popular
+D10,drama,Breaking Bad,Breaking Bad,2008,US,popular
+D11,drama,The Wire,The Wire,2002,US,popular
+D12,drama,Game of Thrones,Game of Thrones,2011,US,popular
+D13,drama,The Sopranos,The Sopranos,1999,US,popular
+D14,drama,Stranger Things,Stranger Things,2016,US,popular
+D15,drama,Black Mirror,Black Mirror,2011,GB,popular
+D16,drama,Sherlock,Sherlock (TV series),2010,GB,popular
+D17,drama,Dark,Dark (TV series),2017,DE,popular
+D18,drama,Chernobyl,Chernobyl (miniseries),2019,US,popular
+D19,drama,Fleabag,Fleabag,2016,GB,popular
+D20,drama,Twin Peaks,Twin Peaks,1990,US,minor
+D21,drama,Lost,Lost (TV series),2004,US,popular
+D22,drama,Westworld,Westworld (TV series),2016,US,popular
+D23,drama,The Leftovers,The Leftovers (TV series),2014,US,minor
+D24,drama,Severance,Severance (TV series),2022,US,popular
+D25,drama,Mr. Robot,Mr. Robot,2015,US,popular
+D26,drama,The Queen's Gambit,The Queen's Gambit (miniseries),2020,US,popular
+D27,drama,Succession,Succession (TV series),2018,US,popular
+D28,drama,Neon Genesis Evangelion,Neon Genesis Evangelion,1995,JP,minor
+D29,drama,Death Note,Death Note,2006,JP,popular
+D30,drama,Cowboy Bebop,Cowboy Bebop,1998,JP,minor
+B01,book_en,1984,Nineteen Eighty-Four,1949,GB,popular
+B02,book_en,Brave New World,Brave New World,1932,GB,popular
+B03,book_en,The Great Gatsby,The Great Gatsby,1925,US,popular
+B04,book_en,Pride and Prejudice,Pride and Prejudice,1813,GB,popular
+B05,book_en,Frankenstein,Frankenstein,1818,GB,popular
+B06,book_en,Dune,Dune (novel),1965,US,popular
+B07,book_en,The Handmaid's Tale,The Handmaid's Tale,1985,CA,popular
+B08,book_en,Neuromancer,Neuromancer,1984,US,popular
+B09,book_en,Slaughterhouse-Five,Slaughterhouse-Five,1969,US,popular
+B10,book_en,Beloved,Beloved (novel),1987,US,minor
+B11,book_en,The Left Hand of Darkness,The Left Hand of Darkness,1969,US,minor
+B12,book_en,Never Let Me Go,Never Let Me Go (novel),2005,GB,minor
+B13,book_en,Rebecca,Rebecca (novel),1938,GB,minor
+B14,book_en,The Remains of the Day,The Remains of the Day,1989,GB,minor
+B15,book_en,Gone Girl,Gone Girl (novel),2012,US,popular
+B16,book_en,The Road,The Road,2006,US,minor
+B17,book_en,Solaris,Solaris (novel),1961,PL,minor
+B18,book_en,Ubik,Ubik,1969,US,minor
+B19,book_en,The Secret History,The Secret History,1992,US,minor
+B20,book_en,Rendezvous with Rama,Rendezvous with Rama,1973,GB,minor
+K01,book_ko,채식주의자,,2007,KR,popular
+K02,book_ko,82년생 김지영,,2016,KR,popular
+K03,book_ko,토지,,1969,KR,popular
+K04,book_ko,엄마를 부탁해,,2008,KR,popular
+K05,book_ko,완득이,,2008,KR,popular
+K06,book_ko,살인자의 기억법,,2013,KR,minor
+K07,book_ko,파과,,2013,KR,minor
+K08,book_ko,우리가 빛의 속도로 갈 수 없다면,,2019,KR,minor
+K09,book_ko,소년이 온다,,2014,KR,popular
+K10,book_ko,저주토끼,,2017,KR,minor

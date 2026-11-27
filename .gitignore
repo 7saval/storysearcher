@@ -1,0 +1,5 @@
+.env
+.venv/
+__pycache__/
+poc/data/wiki_raw/
+poc/data/namu_raw/
