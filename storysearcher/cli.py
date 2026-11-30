@@ -62,6 +62,21 @@ def collect_cmd(
     typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
 
 
+@app.command("normalize")
+def normalize_cmd(
+    recompute: bool = typer.Option(False, "--recompute", help="이미 판정한 작품(eligible/insufficient)도 다시 계산"),
+) -> None:
+    """5단계: 줄거리 추출·정제·150단어 판정 (fetched → eligible/insufficient). 네트워크 요청 없음."""
+    import json
+
+    from storysearcher.pipeline.jobs import track_job
+    from storysearcher.pipeline.normalize import normalize
+
+    with track_job("normalize", {"recompute": recompute}) as counts:
+        counts.update(normalize(recompute, typer.echo))
+    typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
+
+
 @app.command("exclude")
 def exclude_cmd(
     apply: bool = typer.Option(False, "--apply", help="실제로 status=excluded로 표시. 생략하면 미리보기만"),
