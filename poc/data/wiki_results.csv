@@ -1,101 +1,101 @@
-﻿id,type,title,wiki_title,year,country,tier,resolved_title,qid,plot_section,plot_words,broad_words,status
-M01,movie,기생충,Parasite (2019 film),2019,KR,popular,Parasite (2019 film),Q61448040,Plot,689,1077,ok
-M02,movie,올드보이,Oldboy (2003 film),2003,KR,popular,Oldboy (2003 film),Q475693,Plot,658,934,ok
-M03,movie,살인의 추억,Memories of Murder,2003,KR,popular,Memories of Murder,Q488169,Plot,572,783,ok
-M04,movie,부산행,Train to Busan,2016,KR,popular,Train to Busan,Q20948236,Plot,741,913,ok
-M05,movie,괴물,The Host (2006 film),2006,KR,popular,The Host (2006 film),Q488222,Plot,633,1063,ok
-M06,movie,아가씨,The Handmaiden,2016,KR,popular,The Handmaiden,Q20444585,Plot,812,998,ok
-M07,movie,버닝,Burning (2018 film),2018,KR,minor,Burning (2018 film),Q27964354,Plot,687,982,ok
-M08,movie,박쥐,Thirst (2009 film),2009,KR,minor,Thirst (2009 film),Q483780,Plot,677,798,ok
-M09,movie,마더,Mother (2009 film),2009,KR,minor,Mother (2009 film),Q483761,Plot,885,983,ok
-M10,movie,밀양,Secret Sunshine,2007,KR,minor,Secret Sunshine,Q496752,Plot,408,519,ok
-M11,movie,시,Poetry (film),2010,KR,minor,Poetry (film),Q486803,Plot,549,695,ok
-M12,movie,지구를 지켜라!,Save the Green Planet!,2003,KR,minor,Save the Green Planet!,Q482944,Plot,362,461,ok
-M13,movie,The Shawshank Redemption,The Shawshank Redemption,1994,US,popular,The Shawshank Redemption,Q172241,Plot,657,1143,ok
-M14,movie,Inception,Inception,2010,US,popular,Inception,Q25188,Plot,678,995,ok
-M15,movie,Interstellar,Interstellar (film),2014,US,popular,Interstellar (film),Q13417189,Plot,699,1007,ok
-M16,movie,The Godfather,The Godfather,1972,US,popular,The Godfather,Q47703,Plot,917,1316,ok
-M17,movie,Pulp Fiction,Pulp Fiction,1994,US,popular,Pulp Fiction,Q104123,Plot,618,965,ok
-M18,movie,Fight Club,Fight Club,1999,US,popular,Fight Club,Q190050,Plot,540,823,ok
-M19,movie,The Matrix,The Matrix,1999,US,popular,The Matrix,Q83495,Plot,595,1029,ok
-M20,movie,Memento,Memento (film),2000,US,popular,Memento (film),Q190525,Plot,682,968,ok
-M21,movie,Spirited Away,Spirited Away,2001,JP,popular,Spirited Away,Q155653,Plot,654,999,ok
-M22,movie,Your Name.,Your Name,2016,JP,popular,Your Name,Q21697406,Plot,632,925,ok
-M23,movie,Seven Samurai,Seven Samurai,1954,JP,popular,Seven Samurai,Q189540,Plot,691,1169,ok
-M24,movie,Rashomon,Rashomon,1950,JP,minor,Rashomon,Q135465,Plot,691,1076,ok
-M25,movie,Amélie,Amélie,2001,FR,popular,Amélie,Q484048,Plot,677,909,ok
-M26,movie,Pan's Labyrinth,Pan's Labyrinth,2006,ES,popular,Pan's Labyrinth,Q216006,Plot,850,1215,ok
-M27,movie,City of God,City of God (2002 film),2002,BR,minor,City of God (2002 film),Q220741,Plot,856,1129,ok
-M28,movie,Das Leben der Anderen,The Lives of Others,2006,DE,minor,The Lives of Others,Q153882,Plot,697,1020,ok
-M29,movie,Eternal Sunshine of the Spotless Mind,Eternal Sunshine of the Spotless Mind,2004,US,popular,Eternal Sunshine of the Spotless Mind,Q208269,Plot,416,660,ok
-M30,movie,Her,Her (2013 film),2013,US,popular,Her (2013 film),Q788822,Plot,552,927,ok
-M31,movie,Primer,Primer (film),2004,US,minor,Primer (film),Q1434995,Plot,693,804,ok
-M32,movie,Moon,Moon (2009 film),2009,GB,minor,Moon (2009 film),Q26751,Plot,750,958,ok
-M33,movie,Ex Machina,Ex Machina (film),2014,GB,popular,Ex Machina (film),Q16635326,Plot,563,742,ok
-M34,movie,Arrival,Arrival (film),2016,US,popular,Arrival (film),Q20382729,Plot,728,994,ok
-M35,movie,Mulholland Drive,Mulholland Drive (film),2001,US,minor,Mulholland Drive (film),Q272608,Plot,710,976,ok
-M36,movie,Stalker,Stalker (1979 film),1979,SU,minor,Stalker (1979 film),Q200437,Plot,769,991,ok
-M37,movie,Sunset Boulevard,Sunset Boulevard (film),1950,US,minor,Sunset Boulevard (film),Q193570,Plot,682,919,ok
-M38,movie,The Truman Show,The Truman Show,1998,US,popular,The Truman Show,Q214801,Plot,628,898,ok
-M39,movie,Groundhog Day,Groundhog Day (film),1993,US,popular,Groundhog Day (film),Q488655,Plot,665,1130,ok
-M40,movie,Coherence,Coherence (film),2013,US,minor,Coherence (film),Q17150929,Plot,684,738,ok
-D01,drama,오징어 게임,Squid Game,2021,KR,popular,Squid Game,Q106582931,Plot,368,631,ok
-D02,drama,응답하라 1988,Reply 1988,2015,KR,popular,Reply 1988,Q19657395,Premise,30,180,insufficient
-D03,drama,이태원 클라쓰,Itaewon Class,2020,KR,popular,Itaewon Class,Q65283099,Synopsis,98,173,insufficient
-D04,drama,사랑의 불시착,Crash Landing on You,2019,KR,popular,Crash Landing on You,Q65258113,,0,440,no_plot_section
-D05,drama,미생,Misaeng: Incomplete Life,2014,KR,popular,Misaeng: Incomplete Life,Q17564506,Synopsis,144,288,insufficient
-D06,drama,시그널,Signal (South Korean TV series),2016,KR,popular,Signal (South Korean TV series),Q19854621,Plot,146,268,insufficient
-D07,drama,나의 아저씨,My Mister,2018,KR,minor,My Mister,Q43111245,Synopsis,73,141,insufficient
-D08,drama,비밀의 숲,Stranger (TV series),2017,KR,minor,Stranger (TV series),Q28972794,Synopsis,152,368,ok
-D09,drama,킹덤,Kingdom (South Korean TV series),2019,KR,popular,Kingdom (South Korean TV series),Q30947892,Premise,76,330,insufficient
-D10,drama,Breaking Bad,Breaking Bad,2008,US,popular,Breaking Bad,Q1079,Premise,133,1727,insufficient
-D11,drama,The Wire,The Wire,2002,US,popular,The Wire,Q478360,,0,4030,no_plot_section
-D12,drama,Game of Thrones,Game of Thrones,2011,US,popular,Game of Thrones,Q23572,Premise,1216,1574,ok
-D13,drama,The Sopranos,The Sopranos,1999,US,popular,The Sopranos,Q23628,Premise,110,4071,insufficient
-D14,drama,Stranger Things,Stranger Things,2016,US,popular,Stranger Things,Q19798734,Overview,693,1058,ok
-D15,drama,Black Mirror,Black Mirror,2011,GB,popular,Black Mirror,Q558112,,0,3405,no_plot_section
-D16,drama,Sherlock,Sherlock (TV series),2010,GB,popular,Sherlock (TV series),Q192837,Premise,180,2413,ok
-D17,drama,Dark,Dark (TV series),2017,DE,popular,Dark (TV series),Q28443710,Overview,279,480,ok
-D18,drama,Chernobyl,Chernobyl (miniseries),2019,US,popular,Chernobyl (miniseries),Q48741246,Premise,154,386,ok
-D19,drama,Fleabag,Fleabag,2016,GB,popular,Fleabag,Q16868648,,0,368,no_plot_section
-D20,drama,Twin Peaks,Twin Peaks,1990,US,minor,Twin Peaks,Q2085,Plot,1692,1982,ok
-D21,drama,Lost,Lost (TV series),2004,US,popular,Lost (TV series),Q23567,,0,2635,no_plot_section
-D22,drama,Westworld,Westworld (TV series),2016,US,popular,Westworld (TV series),Q17572811,Summary,853,1222,ok
-D23,drama,The Leftovers,The Leftovers (TV series),2014,US,minor,The Leftovers (TV series),Q16468818,Premise,447,765,ok
-D24,drama,Severance,Severance (TV series),2022,US,popular,Severance (TV series),Q101096725,,0,344,no_plot_section
-D25,drama,Mr. Robot,Mr. Robot,2015,US,popular,Mr. Robot,Q18844729,Premise,135,388,insufficient
-D26,drama,The Queen's Gambit,The Queen's Gambit (miniseries),2020,US,popular,The Queen's Gambit (miniseries),Q85808226,Overview,272,509,ok
-D27,drama,Succession,Succession (TV series),2018,US,popular,Succession (TV series),Q30599007,Premise,70,384,insufficient
-D28,drama,Neon Genesis Evangelion,Neon Genesis Evangelion,1995,JP,minor,Neon Genesis Evangelion,Q662,Plot,665,1036,ok
-D29,drama,Death Note,Death Note,2006,JP,popular,Death Note,Q1834,Plot,1148,1520,ok
-D30,drama,Cowboy Bebop,Cowboy Bebop,1998,JP,minor,Cowboy Bebop,Q101244908,Plot,409,642,ok
-B01,book_en,1984,Nineteen Eighty-Four,1949,GB,popular,Nineteen Eighty-Four,Q208460,Plot summary,870,1249,ok
-B02,book_en,Brave New World,Brave New World,1932,GB,popular,Brave New World,Q191949,Plot,1223,1445,ok
-B03,book_en,The Great Gatsby,The Great Gatsby,1925,US,popular,The Great Gatsby,Q214371,Plot summary,698,1059,ok
-B04,book_en,Pride and Prejudice,Pride and Prejudice,1813,GB,popular,Pride and Prejudice,Q170583,Plot summary,742,968,ok
-B05,book_en,Frankenstein,Frankenstein,1818,GB,popular,Frankenstein,Q150827,Plot summary,585,898,ok
-B06,book_en,Dune,Dune (novel),1965,US,popular,Dune (novel),Q190192,Plot,1343,1816,ok
-B07,book_en,The Handmaid's Tale,The Handmaid's Tale,1985,CA,popular,The Handmaid's Tale,Q1541914,Plot,648,881,ok
-B08,book_en,Neuromancer,Neuromancer,1984,US,popular,Neuromancer,Q662029,Plot,827,1135,ok
-B09,book_en,Slaughterhouse-Five,Slaughterhouse-Five,1969,US,popular,Slaughterhouse-Five,Q265954,Plot,1134,1302,ok
-B10,book_en,Beloved,Beloved (novel),1987,US,minor,Beloved (novel),Q971767,Plot summary,781,927,ok
-B11,book_en,The Left Hand of Darkness,The Left Hand of Darkness,1969,US,minor,The Left Hand of Darkness,Q2008211,Plot summary,848,1228,ok
-B12,book_en,Never Let Me Go,Never Let Me Go (novel),2005,GB,minor,Never Let Me Go (novel),Q951587,Plot,671,791,ok
-B13,book_en,Rebecca,Rebecca (novel),1938,GB,minor,Rebecca (novel),Q1334940,Plot,685,851,ok
-B14,book_en,The Remains of the Day,The Remains of the Day,1989,GB,minor,The Remains of the Day,Q829934,Plot,688,809,ok
-B15,book_en,Gone Girl,Gone Girl (novel),2012,US,popular,Gone Girl (novel),Q5581570,Plot summary,952,1063,ok
-B16,book_en,The Road,The Road,2006,US,minor,The Road,Q1140295,Plot,541,634,ok
-B17,book_en,Solaris,Solaris (novel),1961,PL,minor,Solaris (novel),Q261281,Plot summary,268,366,ok
-B18,book_en,Ubik,Ubik,1969,US,minor,Ubik,Q617357,Plot,720,866,ok
-B19,book_en,The Secret History,The Secret History,1992,US,minor,The Secret History,Q1218321,Plot,778,981,ok
-B20,book_en,Rendezvous with Rama,Rendezvous with Rama,1973,GB,minor,Rendezvous with Rama,Q741222,Plot,732,828,ok
-K01,book_ko,채식주의자,,2007,KR,popular,,,,,,skipped_no_wiki_title
-K02,book_ko,82년생 김지영,,2016,KR,popular,,,,,,skipped_no_wiki_title
-K03,book_ko,토지,,1969,KR,popular,,,,,,skipped_no_wiki_title
-K04,book_ko,엄마를 부탁해,,2008,KR,popular,,,,,,skipped_no_wiki_title
-K05,book_ko,완득이,,2008,KR,popular,,,,,,skipped_no_wiki_title
-K06,book_ko,살인자의 기억법,,2013,KR,minor,,,,,,skipped_no_wiki_title
-K07,book_ko,파과,,2013,KR,minor,,,,,,skipped_no_wiki_title
-K08,book_ko,우리가 빛의 속도로 갈 수 없다면,,2019,KR,minor,,,,,,skipped_no_wiki_title
-K09,book_ko,소년이 온다,,2014,KR,popular,,,,,,skipped_no_wiki_title
-K10,book_ko,저주토끼,,2017,KR,minor,,,,,,skipped_no_wiki_title
+﻿id,type,title,wiki_title,year,country,tier,resolved_title,qid,plot_section,plot_words,broad_words,status,narrative_words,episode_words,episode_pages
+M01,movie,기생충,Parasite (2019 film),2019,KR,popular,Parasite (2019 film),Q61448040,Plot,689,1077,ok,689,0,
+M02,movie,올드보이,Oldboy (2003 film),2003,KR,popular,Oldboy (2003 film),Q475693,Plot,658,934,ok,658,0,
+M03,movie,살인의 추억,Memories of Murder,2003,KR,popular,Memories of Murder,Q488169,Plot,572,783,ok,572,0,
+M04,movie,부산행,Train to Busan,2016,KR,popular,Train to Busan,Q20948236,Plot,741,913,ok,741,0,
+M05,movie,괴물,The Host (2006 film),2006,KR,popular,The Host (2006 film),Q488222,Plot,633,1063,ok,633,0,
+M06,movie,아가씨,The Handmaiden,2016,KR,popular,The Handmaiden,Q20444585,Plot,812,998,ok,818,0,
+M07,movie,버닝,Burning (2018 film),2018,KR,minor,Burning (2018 film),Q27964354,Plot,687,982,ok,687,0,
+M08,movie,박쥐,Thirst (2009 film),2009,KR,minor,Thirst (2009 film),Q483780,Plot,677,798,ok,677,0,
+M09,movie,마더,Mother (2009 film),2009,KR,minor,Mother (2009 film),Q483761,Plot,885,983,ok,885,0,
+M10,movie,밀양,Secret Sunshine,2007,KR,minor,Secret Sunshine,Q496752,Plot,408,519,ok,408,0,
+M11,movie,시,Poetry (film),2010,KR,minor,Poetry (film),Q486803,Plot,549,695,ok,549,0,
+M12,movie,지구를 지켜라!,Save the Green Planet!,2003,KR,minor,Save the Green Planet!,Q482944,Plot,362,461,ok,362,0,
+M13,movie,The Shawshank Redemption,The Shawshank Redemption,1994,US,popular,The Shawshank Redemption,Q172241,Plot,657,1143,ok,657,0,
+M14,movie,Inception,Inception,2010,US,popular,Inception,Q25188,Plot,678,995,ok,678,0,
+M15,movie,Interstellar,Interstellar (film),2014,US,popular,Interstellar (film),Q13417189,Plot,699,1007,ok,699,0,
+M16,movie,The Godfather,The Godfather,1972,US,popular,The Godfather,Q47703,Plot,917,1316,ok,917,0,
+M17,movie,Pulp Fiction,Pulp Fiction,1994,US,popular,Pulp Fiction,Q104123,Plot,618,965,ok,618,0,
+M18,movie,Fight Club,Fight Club,1999,US,popular,Fight Club,Q190050,Plot,540,823,ok,540,0,
+M19,movie,The Matrix,The Matrix,1999,US,popular,The Matrix,Q83495,Plot,595,1029,ok,595,0,
+M20,movie,Memento,Memento (film),2000,US,popular,Memento (film),Q190525,Plot,682,968,ok,682,0,
+M21,movie,Spirited Away,Spirited Away,2001,JP,popular,Spirited Away,Q155653,Plot,654,999,ok,654,0,
+M22,movie,Your Name.,Your Name,2016,JP,popular,Your Name,Q21697406,Plot,632,925,ok,632,0,
+M23,movie,Seven Samurai,Seven Samurai,1954,JP,popular,Seven Samurai,Q189540,Plot,691,1169,ok,691,0,
+M24,movie,Rashomon,Rashomon,1950,JP,minor,Rashomon,Q135465,Plot,691,1076,ok,691,0,
+M25,movie,Amélie,Amélie,2001,FR,popular,Amélie,Q484048,Plot,677,909,ok,677,0,
+M26,movie,Pan's Labyrinth,Pan's Labyrinth,2006,ES,popular,Pan's Labyrinth,Q216006,Plot,850,1215,ok,850,0,
+M27,movie,City of God,City of God (2002 film),2002,BR,minor,City of God (2002 film),Q220741,Plot,856,1129,ok,856,0,
+M28,movie,Das Leben der Anderen,The Lives of Others,2006,DE,minor,The Lives of Others,Q153882,Plot,697,1020,ok,697,0,
+M29,movie,Eternal Sunshine of the Spotless Mind,Eternal Sunshine of the Spotless Mind,2004,US,popular,Eternal Sunshine of the Spotless Mind,Q208269,Plot,416,660,ok,416,0,
+M30,movie,Her,Her (2013 film),2013,US,popular,Her (2013 film),Q788822,Plot,552,927,ok,552,0,
+M31,movie,Primer,Primer (film),2004,US,minor,Primer (film),Q1434995,Plot,693,804,ok,693,0,
+M32,movie,Moon,Moon (2009 film),2009,GB,minor,Moon (2009 film),Q26751,Plot,750,958,ok,750,0,
+M33,movie,Ex Machina,Ex Machina (film),2014,GB,popular,Ex Machina (film),Q16635326,Plot,563,742,ok,563,0,
+M34,movie,Arrival,Arrival (film),2016,US,popular,Arrival (film),Q20382729,Plot,728,994,ok,728,0,
+M35,movie,Mulholland Drive,Mulholland Drive (film),2001,US,minor,Mulholland Drive (film),Q272608,Plot,710,976,ok,710,0,
+M36,movie,Stalker,Stalker (1979 film),1979,SU,minor,Stalker (1979 film),Q200437,Plot,769,991,ok,769,0,
+M37,movie,Sunset Boulevard,Sunset Boulevard (film),1950,US,minor,Sunset Boulevard (film),Q193570,Plot,682,919,ok,682,0,
+M38,movie,The Truman Show,The Truman Show,1998,US,popular,The Truman Show,Q214801,Plot,628,898,ok,628,0,
+M39,movie,Groundhog Day,Groundhog Day (film),1993,US,popular,Groundhog Day (film),Q488655,Plot,665,1130,ok,665,0,
+M40,movie,Coherence,Coherence (film),2013,US,minor,Coherence (film),Q17150929,Plot,684,738,ok,684,0,
+D01,drama,오징어 게임,Squid Game,2021,KR,popular,Squid Game,Q106582931,Plot,368,631,ok,383,3996,Squid Game season 1|Squid Game season 2|Squid Game season 3
+D02,drama,응답하라 1988,Reply 1988,2015,KR,popular,Reply 1988,Q19657395,Premise,30,180,insufficient,30,8343,Reply 1988
+D03,drama,이태원 클라쓰,Itaewon Class,2020,KR,popular,Itaewon Class,Q65283099,Synopsis,98,173,insufficient,98,0,
+D04,drama,사랑의 불시착,Crash Landing on You,2019,KR,popular,Crash Landing on You,Q65258113,,0,440,no_plot_section,0,1914,Crash Landing on You
+D05,drama,미생,Misaeng: Incomplete Life,2014,KR,popular,Misaeng: Incomplete Life,Q17564506,Synopsis,144,288,insufficient,144,0,
+D06,drama,시그널,Signal (South Korean TV series),2016,KR,popular,Signal (South Korean TV series),Q19854621,Plot,146,268,insufficient,146,3220,Signal (South Korean TV series)
+D07,drama,나의 아저씨,My Mister,2018,KR,minor,My Mister,Q43111245,Synopsis,73,141,insufficient,73,0,
+D08,drama,비밀의 숲,Stranger (TV series),2017,KR,minor,Stranger (TV series),Q28972794,Synopsis,152,368,ok,152,2796,List of Stranger episodes
+D09,drama,킹덤,Kingdom (South Korean TV series),2019,KR,popular,Kingdom (South Korean TV series),Q30947892,Premise,76,330,insufficient,98,2579,Kingdom (South Korean TV series)
+D10,drama,Breaking Bad,Breaking Bad,2008,US,popular,Breaking Bad,Q1079,Premise,133,1727,insufficient,1376,11548,List of Breaking Bad episodes|Breaking Bad season 1|Breaking Bad season 2|Breaking Bad season 3|Breaking Bad season 4|Breaking Bad season 5
+D11,drama,The Wire,The Wire,2002,US,popular,The Wire,Q478360,,0,4030,no_plot_section,3728,6131,The Wire season 1|The Wire season 2|The Wire season 3
+D12,drama,Game of Thrones,Game of Thrones,2011,US,popular,Game of Thrones,Q23572,Premise,1216,1574,ok,1222,13564,List of Game of Thrones episodes|Game of Thrones season 8|Game of Thrones season 2|Game of Thrones season 1|Game of Thrones season 3|Game of Thrones season 4|Game of Thrones season 5|Game of Thrones season 6|Game of Thrones season 7
+D13,drama,The Sopranos,The Sopranos,1999,US,popular,The Sopranos,Q23628,Premise,110,4071,insufficient,3680,14271,The Sopranos season 1|The Sopranos season 2|The Sopranos season 3|The Sopranos season 4|The Sopranos season 5|The Sopranos season 6
+D14,drama,Stranger Things,Stranger Things,2016,US,popular,Stranger Things,Q19798734,Overview,693,1058,ok,693,8286,Stranger Things season 1|Stranger Things season 2|Stranger Things season 3|Stranger Things season 4|Stranger Things season 5
+D15,drama,Black Mirror,Black Mirror,2011,GB,popular,Black Mirror,Q558112,,0,3405,no_plot_section,3157,6034,List of Black Mirror episodes
+D16,drama,Sherlock,Sherlock (TV series),2010,GB,popular,Sherlock (TV series),Q192837,Premise,180,2413,ok,2075,2628,List of Sherlock episodes
+D17,drama,Dark,Dark (TV series),2017,DE,popular,Dark (TV series),Q28443710,Overview,279,480,ok,294,6432,Dark (TV series)
+D18,drama,Chernobyl,Chernobyl (miniseries),2019,US,popular,Chernobyl (miniseries),Q48741246,Premise,154,386,ok,154,939,Chernobyl (miniseries)
+D19,drama,Fleabag,Fleabag,2016,GB,popular,Fleabag,Q16868648,,0,368,no_plot_section,10,1076,Fleabag
+D20,drama,Twin Peaks,Twin Peaks,1990,US,minor,Twin Peaks,Q2085,Plot,1692,1982,ok,1702,9717,List of Twin Peaks episodes|Twin Peaks season 3
+D21,drama,Lost,Lost (TV series),2004,US,popular,Lost (TV series),Q23567,,0,2635,no_plot_section,2299,16677,List of Lost episodes|Lost season 1|Lost season 2|Lost season 3|Lost season 4|Lost season 5|Lost season 6
+D22,drama,Westworld,Westworld (TV series),2016,US,popular,Westworld (TV series),Q17572811,Summary,853,1222,ok,853,6286,Westworld season 2|Westworld season 3|Westworld season 4|Westworld season 1
+D23,drama,The Leftovers,The Leftovers (TV series),2014,US,minor,The Leftovers (TV series),Q16468818,Premise,447,765,ok,447,5481,List of The Leftovers episodes
+D24,drama,Severance,Severance (TV series),2022,US,popular,Severance (TV series),Q101096725,,0,344,no_plot_section,37,3436,Severance (TV series)
+D25,drama,Mr. Robot,Mr. Robot,2015,US,popular,Mr. Robot,Q18844729,Premise,135,388,insufficient,135,8669,List of Mr. Robot episodes
+D26,drama,The Queen's Gambit,The Queen's Gambit (miniseries),2020,US,popular,The Queen's Gambit (miniseries),Q85808226,Overview,272,509,ok,272,1376,The Queen's Gambit (miniseries)
+D27,drama,Succession,Succession (TV series),2018,US,popular,Succession (TV series),Q30599007,Premise,70,384,insufficient,70,6472,Succession season 1|Succession season 2|Succession season 3|Succession season 4
+D28,drama,Neon Genesis Evangelion,Neon Genesis Evangelion,1995,JP,minor,Neon Genesis Evangelion,Q662,Plot,665,1036,ok,665,0,
+D29,drama,Death Note,Death Note,2006,JP,popular,Death Note,Q1834,Plot,1148,1520,ok,1152,0,
+D30,drama,Cowboy Bebop,Cowboy Bebop,1998,JP,minor,Cowboy Bebop,Q101244908,Plot,409,642,ok,409,0,
+B01,book_en,1984,Nineteen Eighty-Four,1949,GB,popular,Nineteen Eighty-Four,Q208460,Plot summary,870,1249,ok,872,0,
+B02,book_en,Brave New World,Brave New World,1932,GB,popular,Brave New World,Q191949,Plot,1223,1445,ok,1223,0,
+B03,book_en,The Great Gatsby,The Great Gatsby,1925,US,popular,The Great Gatsby,Q214371,Plot summary,698,1059,ok,698,0,
+B04,book_en,Pride and Prejudice,Pride and Prejudice,1813,GB,popular,Pride and Prejudice,Q170583,Plot summary,742,968,ok,742,0,
+B05,book_en,Frankenstein,Frankenstein,1818,GB,popular,Frankenstein,Q150827,Plot summary,585,898,ok,585,0,
+B06,book_en,Dune,Dune (novel),1965,US,popular,Dune (novel),Q190192,Plot,1343,1816,ok,1343,0,
+B07,book_en,The Handmaid's Tale,The Handmaid's Tale,1985,CA,popular,The Handmaid's Tale,Q1541914,Plot,648,881,ok,648,0,
+B08,book_en,Neuromancer,Neuromancer,1984,US,popular,Neuromancer,Q662029,Plot,827,1135,ok,827,0,
+B09,book_en,Slaughterhouse-Five,Slaughterhouse-Five,1969,US,popular,Slaughterhouse-Five,Q265954,Plot,1134,1302,ok,1134,0,
+B10,book_en,Beloved,Beloved (novel),1987,US,minor,Beloved (novel),Q971767,Plot summary,781,927,ok,781,0,
+B11,book_en,The Left Hand of Darkness,The Left Hand of Darkness,1969,US,minor,The Left Hand of Darkness,Q2008211,Plot summary,848,1228,ok,848,0,
+B12,book_en,Never Let Me Go,Never Let Me Go (novel),2005,GB,minor,Never Let Me Go (novel),Q951587,Plot,671,791,ok,671,0,
+B13,book_en,Rebecca,Rebecca (novel),1938,GB,minor,Rebecca (novel),Q1334940,Plot,685,851,ok,685,0,
+B14,book_en,The Remains of the Day,The Remains of the Day,1989,GB,minor,The Remains of the Day,Q829934,Plot,688,809,ok,688,0,
+B15,book_en,Gone Girl,Gone Girl (novel),2012,US,popular,Gone Girl (novel),Q5581570,Plot summary,952,1063,ok,958,0,
+B16,book_en,The Road,The Road,2006,US,minor,The Road,Q1140295,Plot,541,634,ok,541,0,
+B17,book_en,Solaris,Solaris (novel),1961,PL,minor,Solaris (novel),Q261281,Plot summary,268,366,ok,268,0,
+B18,book_en,Ubik,Ubik,1969,US,minor,Ubik,Q617357,Plot,720,866,ok,720,0,
+B19,book_en,The Secret History,The Secret History,1992,US,minor,The Secret History,Q1218321,Plot,778,981,ok,778,0,
+B20,book_en,Rendezvous with Rama,Rendezvous with Rama,1973,GB,minor,Rendezvous with Rama,Q741222,Plot,732,828,ok,732,0,
+K01,book_ko,채식주의자,,2007,KR,popular,,,,,,skipped_no_wiki_title,,,
+K02,book_ko,82년생 김지영,,2016,KR,popular,,,,,,skipped_no_wiki_title,,,
+K03,book_ko,토지,,1969,KR,popular,,,,,,skipped_no_wiki_title,,,
+K04,book_ko,엄마를 부탁해,,2008,KR,popular,,,,,,skipped_no_wiki_title,,,
+K05,book_ko,완득이,,2008,KR,popular,,,,,,skipped_no_wiki_title,,,
+K06,book_ko,살인자의 기억법,,2013,KR,minor,,,,,,skipped_no_wiki_title,,,
+K07,book_ko,파과,,2013,KR,minor,,,,,,skipped_no_wiki_title,,,
+K08,book_ko,우리가 빛의 속도로 갈 수 없다면,,2019,KR,minor,,,,,,skipped_no_wiki_title,,,
+K09,book_ko,소년이 온다,,2014,KR,popular,,,,,,skipped_no_wiki_title,,,
+K10,book_ko,저주토끼,,2017,KR,minor,,,,,,skipped_no_wiki_title,,,

@@ -48,12 +48,14 @@ storysearcher/
 | 파일·폴더 | 역할 |
 |---|---|
 | `seed.csv` | 샘플 100편 목록(영화 40, 드라마 30, 영문 소설 20, 국내 도서 10). 열: id, type, title, wiki_title, year, country, tier. UTF-8 BOM(Excel용) |
-| `collect_wiki.py` | 영문 Wikipedia API로 줄거리 수집. 줄거리 섹션 추출과 확보율 계산(strict/broad). 1초 간격, 원본 캐시 |
+| `collect_wiki.py` | 영문 Wikipedia API로 줄거리 수집. 확보율 계산(strict/broad/narrative, 드라마는 wikitext의 회차 요약 `ShortSummary`도). 1초 간격, 원본 캐시 |
+| `DATA_SOURCE_POC.md` | Phase 0 결과 문서(초안): 소스별 확보율·길이·매칭·품질 샘플·국내 도서·게이트 판단 |
+| `collect_books.py` | 국내 도서 10권: 한국어 Wikipedia 줄거리 + 도서관 정보나루 책소개(루트 `.env`의 `DATA4LIBRARY_KEY`). 1초 간격, 캐시 `data/books_raw/`(git 제외) |
 | `collect_namu.py` | 나무위키 비교 실험. 한국 드라마 9편 대상, `/줄거리` 하위 문서 추적. 3초 간격, 원본 캐시 |
 | `pyproject.toml`, `uv.lock` | `uv` 의존성(httpx, beautifulsoup4)과 고정 버전 |
 | `.env` | `WIKI_CONTACT` (Wikimedia User-Agent용 연락처). **git에 올리지 않는다** |
 | `data/wiki_results.csv` | Wikipedia 측정 결과(작품별 줄거리 단어 수, 상태) |
-| `data/wiki_raw/` | Wikipedia 원본 JSON과 추출 텍스트(`.plot.txt`, `.broad.txt`). git 제외 |
+| `data/wiki_raw/` | Wikipedia 원본 JSON·wikitext(`.wt.json`)와 추출 텍스트(`.plot.txt`, `.broad.txt`, `.episodes.txt`). git 제외 |
 | `data/namu_results.csv` | 나무위키 측정 결과 |
 | `data/namu_raw/` | 나무위키 원본 HTML 캐시. git 제외, 비공개 PoC 용도 |
 
