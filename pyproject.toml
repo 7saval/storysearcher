@@ -1,0 +1,25 @@
+[project]
+name = "storysearcher"
+version = "0.1.0"
+description = "AI 기반 서사 검색 엔진 (Phase 1: 수집·정규화·적재)"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.14",
+    "httpx>=0.28",
+    "pgvector>=0.3",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0.36",
+    "typer>=0.15",
+]
+
+[project.scripts]
+storysearcher = "storysearcher.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["storysearcher"]

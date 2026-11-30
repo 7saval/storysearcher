@@ -1,7 +1,7 @@
 # DATA_MODEL
 
 > ✅ 확정: `contents` 단일 테이블+`type`, 원본(`content_sources`) 분리, 시즌·에피소드·판본 제외, 임베딩에 모델·차원 기록 (D-014), 사용자 테이블 제외 (D-023), 근거·버전 메타데이터 저장 (D-019).
-> 🔍 아래 컬럼·인덱스 세부는 Phase 1 시작 시 확정. 벡터 차원 처리 방식은 구현 전 pgvector 문서로 재검증.
+> ✅ Phase 1 테이블(contents, content_sources, ingestion_jobs)은 `storysearcher/db/models.py`와 Alembic `1352fa59d664`로 구현(2026-11-30). 나머지는 해당 Phase에서 확정. 벡터 차원 처리 방식은 구현 전 pgvector 문서로 재검증.
 
 ## 1. MVP 테이블
 
@@ -23,12 +23,12 @@ erDiagram
 
 | 테이블 | 주요 컬럼(초안) | 비고 |
 |---|---|---|
-| contents | id, type(movie/series/book), title, title_ko, year, external_ids(jsonb: wikidata, tmdb, imdb, isbn …), status | 시리즈는 1건 (D-014) |
-| content_sources | id, content_id, source_name, source_url, license_tag, raw_payload(jsonb), text, text_hash, language, fetched_at, expires_at | 원본 보존, 라이선스 태그로 공개 모드 필터 (D-004/005) |
+| contents | id, type(movie/series/book), **wikidata_qid(unique, 중복 제거 키)**, title, title_ko, enwiki_title, year, countries(text[]), sitelinks, external_ids(jsonb: imdb, tmdb, isbn …), status, created_at, updated_at | 시리즈는 1건 (D-014). ✅ Phase 1 구현(2026-11-30) |
+| content_sources | id, content_id, source_name, **kind(plot/episodes)**, source_url, license_tag, language, raw_payload(jsonb), section_names(text[]), text, text_hash, word_count, fetched_at, expires_at. unique(content_id, source_name, kind) | 원본 보존, 라이선스 태그로 공개 모드 필터 (D-004/005). 드라마 회차 요약은 kind=episodes 별도 행 (D-026). ✅ Phase 1 구현 |
 | content_features | id, content_id, source_id, schema_version, model, prompt_version, features(jsonb), evidence(jsonb), status | 근거 문장 필수·`unknown` 허용 (D-019). Phase 3부터 |
 | content_embeddings | id, content_id, source_id, target_kind(work/chunk/feature:*), chunk_index, model, dim, embedding, created_at | 작품·chunk 모두 저장 가능, 모델 교체 시 재색인 (D-014) |
 | content_relations | from_id, to_id, relation(adaptation/series/…), source | 선택. Wikidata에서 약한 정답으로도 사용 |
-| ingestion_jobs | id, job_type, params, status, error, started_at, finished_at | 배치 상태·재개 (ARCHITECTURE §5) |
+| ingestion_jobs | id, job_type, params, status, counts(jsonb), error, started_at, finished_at | 배치 상태·재개 (ARCHITECTURE §5). ✅ Phase 1 구현 |
 | search_sessions | id, query, mode(nl/similar), params(jsonb), strategy, model_versions(jsonb), latency, tokens, cost, created_at | 재현성 (D-023) |
 | search_results | session_id, content_id, rank, score, stage_scores(jsonb), explanation(jsonb) | 단계별 점수 보존 |
 | evaluation_datasets / evaluation_queries / evaluation_judgments | 질의·0~3점 라벨, 질의셋 버전 | 질의셋은 Baseline 전 고정 (D-008) |
