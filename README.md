@@ -29,7 +29,10 @@ storysearcher/
 | `alembic.ini`, `migrations/` | DB 스키마 마이그레이션 |
 | `storysearcher/config.py` | `.env` 기반 설정(DB 접속, 연락처) |
 | `storysearcher/db/` | ORM 모델(`contents`, `content_sources`, `ingestion_jobs`), 세션 |
-| `storysearcher/cli.py` | 배치 CLI (`db-check`, 이후 `discover`·`collect`·`normalize`·`stats`) |
+| `storysearcher/sources/wikidata.py` | Wikidata SPARQL 클라이언트(연락처 UA, 2초 간격, 재시도, `data/wikidata/` 캐시)와 후보 조회 쿼리 |
+| `storysearcher/pipeline/` | 배치 단계(`discover`)와 작업 기록(`jobs.py` → `ingestion_jobs`) |
+| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `stats` (이후 `collect`·`normalize`) |
+| `data/` | 외부 응답 원본 캐시 (git 제외) |
 
 ### 실행
 ```
@@ -37,6 +40,8 @@ docker compose up -d              # DB 시작 (Docker Desktop 실행 필요)
 uv sync                           # 의존성 설치
 uv run alembic upgrade head       # 테이블 생성
 uv run storysearcher db-check     # 접속·pgvector·테이블 확인
+uv run storysearcher discover     # Wikidata 후보 선정 (캐시 있으면 재요청 없음)
+uv run storysearcher stats        # 유형·상태별 편수
 ```
 
 ## `_docs/` — 기획·설계 문서

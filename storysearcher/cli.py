@@ -23,6 +23,33 @@ def db_check() -> None:
     typer.echo(f"테이블: {', '.join(tables) or '(없음)'}")
 
 
+@app.command("discover")
+def discover_cmd() -> None:
+    """3단계: Wikidata에서 후보 작품을 찾아 DB에 넣는다(status=discovered). 응답은 data/wikidata/에 캐시."""
+    import json
+
+    from storysearcher.pipeline.discover import DEFAULT_QUOTAS, discover
+    from storysearcher.pipeline.jobs import track_job
+
+    params = {"quotas": [q.__dict__ for q in DEFAULT_QUOTAS]}
+    with track_job("discover", params) as counts:
+        counts.update(discover())
+    typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
+
+
+@app.command("stats")
+def stats_cmd() -> None:
+    """유형·상태별 작품 수와 한국 작품 수를 출력한다."""
+    with get_engine().connect() as conn:
+        rows = conn.execute(text("""
+            SELECT type, status, count(*) AS n, count(*) FILTER (WHERE 'KR' = ANY(countries)) AS kr,
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY sitelinks) AS med_sl
+            FROM contents GROUP BY type, status ORDER BY type, status""")).all()
+    typer.echo(f"{'type':8}{'status':14}{'편수':>6}{'한국':>6}{'sitelinks 중앙값':>18}")
+    for r in rows:
+        typer.echo(f"{r.type:8}{r.status:14}{r.n:>6}{r.kr:>6}{(r.med_sl or 0):>18.0f}")
+
+
 @app.callback()
 def main() -> None:
     """Typer가 단일 명령도 하위 명령으로 다루도록 하는 콜백."""
