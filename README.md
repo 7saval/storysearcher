@@ -30,9 +30,19 @@ storysearcher/
 | `storysearcher/config.py` | `.env` 기반 설정(DB 접속, 연락처) |
 | `storysearcher/db/` | ORM 모델(`contents`, `content_sources`, `ingestion_jobs`), 세션 |
 | `storysearcher/sources/wikidata.py` | Wikidata SPARQL 클라이언트(연락처 UA, 2초 간격, 재시도, `data/wikidata/` 캐시)와 후보 조회 쿼리 |
-| `storysearcher/pipeline/` | 배치 단계(`discover`)와 작업 기록(`jobs.py` → `ingestion_jobs`) |
-| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `stats` (이후 `collect`·`normalize`) |
+| `storysearcher/sources/wikipedia.py`, `wikitext.py` | 영문 Wikipedia 클라이언트(순차 1초 간격, wikitext 50문서 묶음 요청)와 파싱 함수(Phase 0 로직 이식) |
+| `storysearcher/pipeline/` | 배치 단계(`discover`, `collect`, `exclude`)와 작업 기록(`jobs.py` → `ingestion_jobs`) |
+| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `stats` (이후 `normalize`) |
 | `data/` | 외부 응답 원본 캐시 (git 제외) |
+
+### Phase 1 처리 단계
+| 단계 | 명령 | 하는 일 | 작품 상태 |
+|---|---|---|---|
+| 3. 후보 선정 | `discover` | Wikidata에서 영문 Wikipedia 문서가 있는 영화·드라마·소설을 언어판 수(인기도) 순으로 뽑고, 한국 작품은 따로 할당량을 둔다 (D-029) | `discovered` |
+| 정책 제외 | `exclude --apply` | 어린이 프로그램(Wikidata 장르·방송 채널 기준)을 제외 표시한다. 행은 지우지 않는다 (D-030) | `excluded` |
+| 4. 원본 수집 | `collect` | 영문 Wikipedia 본문(TextExtracts)과 드라마 회차 요약용 wikitext를 받아 `content_sources`에 원본 그대로 저장한다. 순차 1초 간격이고, 중단 후 재실행하면 이어서 받는다 | `fetched` / `failed` |
+| 5. 정규화 | `normalize` (예정) | 줄거리 추출·정제, 150단어 판정 (D-011, D-026) | `eligible` / `insufficient` |
+| 6. 최종 선정 | (예정) | `eligible` 중 영화 1,000 / 드라마 500 / 소설 500을 비율대로 선정 | |
 
 ### 실행
 ```
@@ -41,6 +51,8 @@ uv sync                           # 의존성 설치
 uv run alembic upgrade head       # 테이블 생성
 uv run storysearcher db-check     # 접속·pgvector·테이블 확인
 uv run storysearcher discover     # Wikidata 후보 선정 (캐시 있으면 재요청 없음)
+uv run storysearcher collect      # Wikipedia 원본 수집 (중단 후 재실행하면 이어서, --type/--limit 시험용)
+uv run storysearcher exclude      # 어린이 프로그램 미리보기 (--apply로 적용, D-030)
 uv run storysearcher stats        # 유형·상태별 편수
 ```
 

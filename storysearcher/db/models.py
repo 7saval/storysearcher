@@ -14,7 +14,7 @@ from storysearcher.db.base import Base
 
 CONTENT_TYPES = ("movie", "series", "book")
 # 작품 상태 (DATA_PIPELINE §2 상태도)
-CONTENT_STATUSES = ("discovered", "fetched", "eligible", "insufficient", "failed")
+CONTENT_STATUSES = ("discovered", "fetched", "eligible", "insufficient", "failed", "excluded")  # excluded: 정책상 제외(D-030)
 JOB_STATUSES = ("running", "succeeded", "failed")
 
 
@@ -38,6 +38,7 @@ class Content(Base):
     sitelinks: Mapped[int | None] = mapped_column(Integer)         # 위키 언어판 수 = 인기도 대리 지표 (D-029)
     external_ids: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # imdb, tmdb, isbn 등
     status: Mapped[str] = mapped_column(String(16), server_default="discovered")
+    exclusion_reason: Mapped[str | None] = mapped_column(Text)    # excluded일 때 사유 (예: children_tv)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

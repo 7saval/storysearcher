@@ -134,3 +134,44 @@ def fill_details(client: WikidataClient, cands: list[Candidate], batch: int = 15
             isos = b.get("isos", {}).get("value", "")
             c.countries = sorted({x for x in isos.split(",") if x})
             c.imdb = b.get("imdbId", {}).get("value")
+
+
+CHILDREN_TV = "Q1273568"  # children's television series (D-030)
+
+
+def children_tv_qids(client: WikidataClient, qids: list[str], batch: int = 200) -> set[str]:
+    """장르(P136)가 children's television series이거나 그 하위 분류인 작품의 QID."""
+    found: set[str] = set()
+    for i in range(0, len(qids), batch):
+        values = " ".join(f"wd:{q}" for q in qids[i:i + batch])
+        rows = client.query(f"""
+SELECT DISTINCT ?item WHERE {{
+  VALUES ?item {{ {values} }}
+  ?item wdt:P136/wdt:P279* wd:{CHILDREN_TV} .
+}}""")
+        found |= {_qid(b["item"]["value"]) for b in rows}
+    return found
+
+
+# 최초 방송 채널(P449)이 어린이 채널이면 어린이 프로그램으로 본다 (D-030). 라벨 기준(영문)
+KIDS_NETWORKS = {
+    "Disney Channel", "Disney XD", "Disney Junior", "Playhouse Disney", "Toon Disney", "Jetix",
+    "Nickelodeon", "Nick Jr.", "Nicktoons", "TeenNick", "Cartoon Network", "Boomerang",
+    "CBeebies", "CBBC", "PBS Kids", "Treehouse TV", "Discovery Kids", "Kids' WB", "Fox Kids",
+}
+
+
+def networks(client: WikidataClient, qids: list[str], batch: int = 150) -> dict[str, set[str]]:
+    """작품별 최초 방송 채널(P449) 영문 라벨."""
+    out: dict[str, set[str]] = {}
+    for i in range(0, len(qids), batch):
+        values = " ".join(f"wd:{q}" for q in qids[i:i + batch])
+        rows = client.query(f"""
+SELECT ?item ?netLabel WHERE {{
+  VALUES ?item {{ {values} }}
+  ?item wdt:P449 ?net .
+  SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
+}}""")
+        for b in rows:
+            out.setdefault(_qid(b["item"]["value"]), set()).add(b["netLabel"]["value"])
+    return out

@@ -37,6 +37,46 @@ def discover_cmd() -> None:
     typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
 
 
+@app.command("collect")
+def collect_cmd(
+    types: list[str] = typer.Option(None, "--type", help="movie/series/book (여러 번 지정 가능). 생략하면 전부"),
+    limit: int = typer.Option(None, help="이번 실행에서 처리할 최대 작품 수(시험용)"),
+    episodes: bool = typer.Option(True, help="드라마 회차 요약(wikitext)도 수집"),
+) -> None:
+    """4단계: 영문 Wikipedia 원본 수집. 중간에 멈춰도 다시 실행하면 이어서 한다."""
+    import json
+
+    from storysearcher.pipeline.collect import collect_episodes, collect_extracts
+    from storysearcher.pipeline.jobs import track_job
+    from storysearcher.sources.wikipedia import WikipediaClient
+
+    client = WikipediaClient()
+    try:
+        with track_job("collect", {"types": types, "limit": limit, "episodes": episodes}) as counts:
+            counts["extracts"] = collect_extracts(client, types, limit, typer.echo)
+            if episodes and (not types or "series" in types):
+                counts["episodes"] = collect_episodes(client, limit, typer.echo)
+            counts["requests"] = client.requests_sent
+    finally:
+        client.close()
+    typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
+
+
+@app.command("exclude")
+def exclude_cmd(
+    apply: bool = typer.Option(False, "--apply", help="실제로 status=excluded로 표시. 생략하면 미리보기만"),
+) -> None:
+    """정책상 제외(D-030): 어린이 프로그램(Wikidata 장르 기준)을 excluded로 표시한다. 작품은 지우지 않는다."""
+    from storysearcher.pipeline.exclude import exclude_children
+    from storysearcher.pipeline.jobs import track_job
+
+    with track_job("exclude", {"rule": "children_tv", "apply": apply}) as counts:
+        r = exclude_children(apply)
+        counts.update({k: v for k, v in r.items() if k != "titles"})
+    typer.echo(f"드라마 {r['checked']}편 중 {r['excluded']}편 {'제외 적용' if apply else '제외 대상(미리보기)'}")
+    typer.echo(", ".join(r["titles"]))
+
+
 @app.command("stats")
 def stats_cmd() -> None:
     """유형·상태별 작품 수와 한국 작품 수를 출력한다."""

@@ -23,7 +23,7 @@ erDiagram
 
 | 테이블 | 주요 컬럼(초안) | 비고 |
 |---|---|---|
-| contents | id, type(movie/series/book), **wikidata_qid(unique, 중복 제거 키)**, title, title_ko, enwiki_title, year, countries(text[]), sitelinks, external_ids(jsonb: imdb, tmdb, isbn …), status, created_at, updated_at | 시리즈는 1건 (D-014). ✅ Phase 1 구현(2026-11-30) |
+| contents | id, type(movie/series/book), **wikidata_qid(unique, 중복 제거 키)**, title, title_ko, enwiki_title, year, countries(text[]), sitelinks, external_ids(jsonb: imdb, tmdb, isbn …), status(discovered/fetched/eligible/insufficient/failed/excluded), exclusion_reason, created_at, updated_at | 시리즈는 1건 (D-014). ✅ Phase 1 구현(2026-11-30) |
 | content_sources | id, content_id, source_name, **kind(plot/episodes)**, source_url, license_tag, language, raw_payload(jsonb), section_names(text[]), text, text_hash, word_count, fetched_at, expires_at. unique(content_id, source_name, kind) | 원본 보존, 라이선스 태그로 공개 모드 필터 (D-004/005). 드라마 회차 요약은 kind=episodes 별도 행 (D-026). ✅ Phase 1 구현 |
 | content_features | id, content_id, source_id, schema_version, model, prompt_version, features(jsonb), evidence(jsonb), status | 근거 문장 필수·`unknown` 허용 (D-019). Phase 3부터 |
 | content_embeddings | id, content_id, source_id, target_kind(work/chunk/feature:*), chunk_index, model, dim, embedding, created_at | 작품·chunk 모두 저장 가능, 모델 교체 시 재색인 (D-014) |
