@@ -10,7 +10,8 @@ storysearcher/
 ├── README.md            이 파일. 폴더·파일 안내
 ├── .gitignore           비밀값·가상환경·캐시 원본 제외
 ├── _docs/               기획·설계 문서와 데브로그
-│   └── dev-log/         날짜별 작업 기록 (YYYY-MM-DD.md)
+│   ├── dev-log/         날짜별 작업 기록 (YYYY-MM-DD.md)
+│   └── learning/        Phase별 학습 노트 (phaseN.md, D-033)
 └── poc/                 Phase 0 데이터 PoC (줄거리 확보율 측정)
     ├── seed.csv
     ├── collect_wiki.py
@@ -68,7 +69,7 @@ uv run storysearcher stats        # 유형·상태별 편수
 |---|---|
 | `README.md` | 문서 목차, 표기 규칙, 일관성 검토 결과 |
 | `PRD.md` | 무엇을·왜·어디까지 만드는가 |
-| `DECISIONS.md` | 확정 결정 D-001~D-025와 근거 (모든 문서의 기준) |
+| `DECISIONS.md` | 확정 결정 D-001~D-034와 근거 (모든 문서의 기준) |
 | `ROADMAP.md` | Phase 0~4 시간 배분, 완료 게이트, 축소 순서 |
 | `ARCHITECTURE.md` | 모듈형 모놀리스 구성, 모듈 책임 |
 | `DATA_PIPELINE.md` | 수집→정규화→적재 흐름, Phase 0 PoC 설계와 통과 기준 |
@@ -82,6 +83,7 @@ uv run storysearcher stats        # 유형·상태별 편수
 | `MOBILE_SPEC.md` | 모바일 앱 골격(3개월 범위 밖) |
 | `OPEN_QUESTIONS.md` | 미결·미확인 항목과 기술 검증 가설 |
 | `dev-log/` | 날짜별 개발 일지 |
+| `learning/` | Phase별 학습 노트(LEARNING_PLAN §2 산출물). 작성 방식은 D-033 |
 
 ## `poc/` — Phase 0 데이터 PoC
 샘플 100편의 줄거리를 합법적으로, 충분히(150단어 이상) 확보할 수 있는지 소스별로 측정한다. 통과 기준은 영화·드라마, 영문 소설 각 70%.
