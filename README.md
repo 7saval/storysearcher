@@ -30,9 +30,10 @@ storysearcher/
 | `storysearcher/config.py` | `.env` 기반 설정(DB 접속, 연락처) |
 | `storysearcher/db/` | ORM 모델(`contents`, `content_sources`, `ingestion_jobs`), 세션 |
 | `storysearcher/sources/wikidata.py` | Wikidata SPARQL 클라이언트(연락처 UA, 2초 간격, 재시도, `data/wikidata/` 캐시)와 후보 조회 쿼리 |
+| `storysearcher/sources/imdb.py`, `pageviews.py` | IMDb 비상업 평점 파일(`data/imdb/`), Wikimedia 조회수 API 클라이언트 |
 | `storysearcher/sources/wikipedia.py`, `wikitext.py` | 영문 Wikipedia 클라이언트(순차 1초 간격, wikitext 50문서 묶음 요청)와 파싱 함수(Phase 0 로직 이식) |
-| `storysearcher/pipeline/` | 배치 단계(`discover`, `collect`, `exclude`, `normalize`)와 작업 기록(`jobs.py` → `ingestion_jobs`) |
-| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `stats` |
+| `storysearcher/pipeline/` | 배치 단계(`discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`)와 작업 기록(`jobs.py` → `ingestion_jobs`) |
+| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`, `stats` |
 | `data/` | 외부 응답 원본 캐시 (git 제외) |
 
 ### Phase 1 처리 단계
@@ -42,7 +43,8 @@ storysearcher/
 | 정책 제외 | `exclude --apply` | 어린이 프로그램(Wikidata 장르·방송 채널 기준)을 제외 표시한다. 행은 지우지 않는다 (D-030) | `excluded` |
 | 4. 원본 수집 | `collect` | 영문 Wikipedia 본문(TextExtracts)과 드라마 회차 요약용 wikitext를 받아 `content_sources`에 원본 그대로 저장한다. 순차 1초 간격이고, 중단 후 재실행하면 이어서 받는다 | `fetched` / `failed` |
 | 5. 정규화 | `normalize` | 원본에서 줄거리(도입부 제외 줄거리 섹션)와 드라마 회차 요약을 추출·정제해 `text`·`text_hash`·`word_count`를 채우고, 둘 중 하나라도 150단어 이상이면 통과로 판정한다 (D-011, D-026). 네트워크 요청 없음, `--recompute`로 재판정 | `eligible` / `insufficient` |
-| 6. 최종 선정 | (예정) | `eligible` 중 영화 1,000 / 드라마 500 / 소설 500을 비율대로 선정 | |
+| 신호 수집 | `enrich` | 통과작에 선정용 신호를 붙인다: IMDb 평점·평가 수(비상업 데이터셋), 로튼토마토 지지율(Wikidata 수록값), Wikipedia 최근 12개월 조회수(영문·한국어). 선정에만 쓰고 노출하지 않는다 (D-032) | `signals` 저장 |
+| 6. 최종 선정 | `select` | 신호별 백분위 순위의 평균으로 점수를 매긴다. 한국 할당량(영화 150, 드라마 75)과 한국 외 비영어권 드라마 할당량(60)을 먼저 채우고, 나머지는 점수 순으로 채워 영화 1,000 / 드라마 500 / 소설 500을 고른다. 결정적이라 다시 실행해도 결과가 같다 (D-031, D-032). `--dry-run`은 현재 선정과의 차이를 보여 준다 | `in_corpus = true` |
 
 ### 실행
 ```
@@ -54,6 +56,8 @@ uv run storysearcher discover     # Wikidata 후보 선정 (캐시 있으면 재
 uv run storysearcher collect      # Wikipedia 원본 수집 (중단 후 재실행하면 이어서, --type/--limit 시험용)
 uv run storysearcher exclude      # 어린이 프로그램 미리보기 (--apply로 적용, D-030)
 uv run storysearcher normalize    # 줄거리 추출·150단어 판정
+uv run storysearcher enrich       # 선정 신호 수집 (IMDb·로튼토마토·조회수)
+uv run storysearcher select       # 최종 2,000편 선정 (in_corpus)
 uv run storysearcher stats        # 유형·상태별 편수
 ```
 

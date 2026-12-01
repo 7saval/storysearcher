@@ -77,6 +77,36 @@ def normalize_cmd(
     typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
 
 
+@app.command("enrich")
+def enrich_cmd(
+    refresh_imdb: bool = typer.Option(False, "--refresh-imdb", help="IMDb 평점 파일을 다시 받음"),
+) -> None:
+    """선정 신호 수집(D-032): IMDb 평점·평가 수, 로튼토마토(Wikidata), Wikipedia 조회수(영문·한국어 12개월)."""
+    import json
+
+    from storysearcher.pipeline.enrich import enrich
+    from storysearcher.pipeline.jobs import track_job
+
+    with track_job("enrich", {"refresh_imdb": refresh_imdb}) as counts:
+        counts.update(enrich(typer.echo, refresh_imdb))
+    typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
+
+
+@app.command("select")
+def select_cmd(
+    dry_run: bool = typer.Option(False, "--dry-run", help="DB를 바꾸지 않고 결과만 출력"),
+) -> None:
+    """6단계: eligible 중 최종 코퍼스(영화 1,000 / 드라마 500 / 소설 500)를 골라 in_corpus로 표시한다."""
+    import json
+
+    from storysearcher.pipeline.jobs import track_job
+    from storysearcher.pipeline.select import DEFAULT_TARGETS, select_corpus
+
+    with track_job("select", {"targets": [t.__dict__ for t in DEFAULT_TARGETS], "dry_run": dry_run}) as counts:
+        counts.update(select_corpus(apply=not dry_run))
+    typer.echo(json.dumps(counts, ensure_ascii=False, indent=2))
+
+
 @app.command("exclude")
 def exclude_cmd(
     apply: bool = typer.Option(False, "--apply", help="실제로 status=excluded로 표시. 생략하면 미리보기만"),

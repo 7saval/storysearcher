@@ -14,6 +14,10 @@
 | Google Books / Open Library | `미확인` | 캐시 헤더 준수 / 덤프 권장 | 미명시 | 도서 PoC 이후 판단 |
 | 국내 도서 API(카카오·알라딘·네이버·NL) | `미확인` | 미확인 | 미확인 | PoC 전 약관 원문 확인 |
 | UCSD Goodreads | `Academic-Only` | 재배포 금지 | 상업 금지 | 비공개 약한 정답만 |
+| IMDb 비상업 데이터셋(title.ratings) | `IMDb-NonCommercial` | 로컬 사본 허용 | 미명시 | 개인·비상업 용도. 선정 신호로만 사용, 화면 노출 안 함 (D-032) |
+| Wikimedia Pageviews | `공개 데이터` | 제한 없음 | — | 조회수. 선정 신호 (D-032) |
+| 왓챠피디아 | `Excluded` | — | 사이트 고지: 크롤링·AI학습·데이터 수집 금지 | 수집 제외 (2026-12-01 확인) |
+| 로튼토마토(사이트) | `Excluded` | — | Fandango 약관 §10: 자동 수집·AI 개발 목적 이용 금지 | 직접 수집 제외. Wikidata P444 수록값(CC0)만 선정 신호로 사용 (D-032) |
 | TV Tropes | `Excluded` | — | robots `ai-train=no` | 수집 제외 |
 | SparkNotes 등 | `Excluded` | — | 약관 미확인 | 수집 제외 |
 

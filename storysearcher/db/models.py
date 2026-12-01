@@ -5,7 +5,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func,
+    BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -37,8 +37,11 @@ class Content(Base):
     countries: Mapped[list[str]] = mapped_column(ARRAY(String(8)), server_default="{}")  # ISO 국가 코드. 한국 작품 비율 집계용
     sitelinks: Mapped[int | None] = mapped_column(Integer)         # 위키 언어판 수 = 인기도 대리 지표 (D-029)
     external_ids: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # imdb, tmdb, isbn 등
+    # 선정용 인기도·평가 신호 (enrich, D-032): imdb_rating/imdb_votes/rt_pct/views_en/views_ko 등. 화면 노출용 아님
+    signals: Mapped[dict] = mapped_column(JSONB, server_default="{}")
     status: Mapped[str] = mapped_column(String(16), server_default="discovered")
     exclusion_reason: Mapped[str | None] = mapped_column(Text)    # excluded일 때 사유 (예: children_tv)
+    in_corpus: Mapped[bool] = mapped_column(Boolean, server_default="false", index=True)  # 최종 코퍼스 포함 여부 (6단계 select, D-031)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

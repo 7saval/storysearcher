@@ -175,3 +175,35 @@ SELECT ?item ?netLabel WHERE {{
         for b in rows:
             out.setdefault(_qid(b["item"]["value"]), set()).add(b["netLabel"]["value"])
     return out
+
+
+def kowiki_titles(client: WikidataClient, qids: list[str], batch: int = 200) -> dict[str, str]:
+    """작품별 한국어 Wikipedia 문서 제목(있는 경우만)."""
+    out: dict[str, str] = {}
+    for i in range(0, len(qids), batch):
+        values = " ".join(f"wd:{q}" for q in qids[i:i + batch])
+        for b in client.query(f"""
+SELECT ?item ?kowiki WHERE {{
+  VALUES ?item {{ {values} }}
+  ?kowiki schema:about ?item ; schema:isPartOf <https://ko.wikipedia.org/> .
+}}"""):
+            out[_qid(b["item"]["value"])] = unquote(b["kowiki"]["value"].rsplit("/wiki/", 1)[1]).replace("_", " ")
+    return out
+
+
+def review_scores(client: WikidataClient, qids: list[str], batch: int = 150) -> dict[str, dict[str, list[str]]]:
+    """작품별 리뷰 점수(P444)를 출처(P447) 라벨별로. 예: {"Q..": {"Rotten Tomatoes": ["93%", "8.2/10"]}}.
+
+    Wikidata(CC0)에 편집자가 입력한 값이라 최신 점수와 다를 수 있다.
+    """
+    out: dict[str, dict[str, list[str]]] = {}
+    for i in range(0, len(qids), batch):
+        values = " ".join(f"wd:{q}" for q in qids[i:i + batch])
+        for b in client.query(f"""
+SELECT ?item ?score ?byLabel WHERE {{
+  VALUES ?item {{ {values} }}
+  ?item p:P444 ?st . ?st ps:P444 ?score ; pq:P447 ?by .
+  SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
+}}"""):
+            out.setdefault(_qid(b["item"]["value"]), {}).setdefault(b["byLabel"]["value"], []).append(b["score"]["value"])
+    return out
