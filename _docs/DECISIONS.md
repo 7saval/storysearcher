@@ -269,6 +269,10 @@
   - "관련 있음"은 2점 이상이다(MRR·Recall).
   - 관련 작품이 없는 질의의 Recall은 평균에서 뺀다.
   - 구현은 `storysearcher/evaluation/metrics.py`(사용자 직접 작성), 테스트는 `tests/test_metrics.py`.
+- **질의셋 v1 고정 (2026-12-01)**: `_docs/eval/queries_v1.md`
+  - 작품 기반 30: 한국 11, 회차 요약만 있는 드라마 3
+  - 자연어 20: 한국어 10 / 영어 10, 짝 4쌍, 제외 조건 4(그중 형식 제외 2)
+  - 이후 수정하지 않는다.
 
 ## D-038 ✅ 줄거리가 아닌 텍스트를 가진 작품의 수동 제외 (2026-12-01)
 - **최종 선택**: 사람이 확인해 "저장된 줄거리가 실제 줄거리가 아니다"라고 판단한 작품은 `status=excluded`, `exclusion_reason=not_narrative:*`로 표시하고 최종 코퍼스에서 뺀다. 행은 지우지 않는다. 목록은 `storysearcher/pipeline/exclude.py`의 `MANUAL_EXCLUSIONS`(QID → 사유)에 남기고, `exclude --rule manual --apply` 후 `select`로 빈자리를 채운다.

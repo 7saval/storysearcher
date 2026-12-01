@@ -1,6 +1,6 @@
 # 평가 질의셋 v1 (D-008, D-037)
 
-> 상태: **작성 중**. 50개를 다 채우고 사용자가 "고정"을 선언하면 맨 위 상태를 `고정 (날짜)`으로 바꾼다.
+> 상태: **고정 (2026-12-01)**. 50개를 다 채우고 사용자가 "고정"을 선언하면 맨 위 상태를 `고정 (날짜)`으로 바꾼다.
 > 고정한 뒤에는 고치지 않는다. 바꿔야 하면 `queries_v2.md`를 새로 만들고, v1 결과와 직접 비교하지 않는다.
 > 이 파일은 평가 실행 코드가 표를 읽어 들인다. **표의 열 순서와 ID 형식(W01, N01)은 바꾸지 않는다.**
 
@@ -79,28 +79,28 @@
 **작성 칸**
 
 
-| ID  | 언어  | 질의                                                     | 제외  | 짝   | 메모  |
-| --- | --- | ------------------------------------------------------ | --- | --- | --- |
-| N01 | 한국어 | 도플갱어 소재의 작품                                            |     | N11 |     |
-| N02 | 한국어 | 재난으로 인해 소동이 벌어지는 이야기                                   |     | N12 |     |
-| N03 | 한국어 | 여러 인물들이 주인공으로 나오는 떼주물                                  |     |     |     |
-| N04 | 한국어 | 탈출하는 이야기 인데 시즌제 빼고                                     | O   | N13 |     |
-| N05 | 한국어 | 사회 부조리를 다룬 이야기                                         |     | N14 |     |
-| N06 | 한국어 | 사람이 많이 죽는 이야기인데 의학물 빼고                                 | O   |     |     |
-| N07 | 한국어 | 괴물이 나오는 작품                                             |     |     |     |
-| N08 | 한국어 | 한 남자가 사랑하는 여자를 만나기 위해 매일 파티를 여는 이야기                    |     |     |     |
-| N09 | 한국어 | 기억상실증에 걸린 사람이 사건을 기억하기 위해 몸에 타투를 새기는 이야기               |     |     |     |
-| N10 | 한국어 | 청소년이 주인공인 이야기인데 판타지 장르 빼고                              | O   |     |     |
-| N11 | 영어  | Works featuring a doppelgänger theme                   |     | N01 |     |
-| N12 | 영어  | A story about the chaos that unfolds due to a disaster |     | N02 |     |
-| N13 | 영어  | It's an escape story, except for the season format.    |     | N04 |     |
-| N14 | 영어  | A story that addresses social injustices               |     | N05 |     |
-| N15 | 영어  | A work set in a dystopian world of the near future     |     |     |     |
-| N16 | 영어  | A story about a murder taking place at a school        |     |     |     |
-| N17 | 영어  | A story featuring a mentally deranged person           |     |     |     |
-| N18 | 영어  | Superhero genre                                        |     |     |     |
-| N19 | 영어  | The characters exchange letters.                       |     |     |     |
-| N20 | 영어  | A work with a female protagonist                       |     |     |     |
+| ID  | 언어  | 질의                                                     | 제외  | 짝   | 메모    |
+| --- | --- | ------------------------------------------------------ | --- | --- | ----- |
+| N01 | 한국어 | 도플갱어 소재의 작품                                            |     | N11 |       |
+| N02 | 한국어 | 재난으로 인해 소동이 벌어지는 이야기                                   |     | N12 |       |
+| N03 | 한국어 | 여러 인물들이 주인공으로 나오는 떼주물                                  |     |     |       |
+| N04 | 한국어 | 탈출하는 이야기 인데 시즌제 빼고                                     | O   | N13 | 형식 제외 |
+| N05 | 한국어 | 사회 부조리를 다룬 이야기                                         |     | N14 |       |
+| N06 | 한국어 | 사람이 많이 죽는 이야기인데 의학물 빼고                                 | O   |     |       |
+| N07 | 한국어 | 괴물이 나오는 작품                                             |     |     |       |
+| N08 | 한국어 | 한 남자가 사랑하는 여자를 만나기 위해 매일 파티를 여는 이야기                    |     |     |       |
+| N09 | 한국어 | 기억상실증에 걸린 사람이 사건을 기억하기 위해 몸에 타투를 새기는 이야기               |     |     |       |
+| N10 | 한국어 | 청소년이 주인공인 이야기인데 판타지 장르 빼고                              | O   |     |       |
+| N11 | 영어  | Works featuring a doppelgänger theme                   |     | N01 |       |
+| N12 | 영어  | A story about the chaos that unfolds due to a disaster |     | N02 |       |
+| N13 | 영어  | An escape story, but not a TV series                   | O   | N04 | 형식 제외 |
+| N14 | 영어  | A story that addresses social injustices               |     | N05 |       |
+| N15 | 영어  | A work set in a dystopian world of the near future     |     |     |       |
+| N16 | 영어  | A story about a murder taking place at a school        |     |     |       |
+| N17 | 영어  | A story featuring a mentally deranged person           |     |     |       |
+| N18 | 영어  | Superhero genre                                        |     |     |       |
+| N19 | 영어  | The characters exchange letters.                       |     |     |       |
+| N20 | 영어  | A work with a female protagonist                       |     |     |       |
 
 
 ---
@@ -109,16 +109,18 @@
 
 점검일 2026-12-01 (Claude)
 
+
+
 - [x] W 30개 모두 코퍼스(`in_corpus`)에 있다. W24·W25·W29는 같은 제목의 영화도 코퍼스에 있어서 **유형+제목**으로 특정한다(소설 id 2508, 2526, 3022).
 - [x] 영화 12 / 드라마 10 / 소설 8. 한국 11편(W01~06, W11, W12, W14~16). 회차 요약만 드라마 3편(W13~15).
 - [x] 선정 점수 구간: 상 17 / 중 6 / 하 7. 영화 하위 구간 4편은 모두 한국 작품이다(한국 할당량으로 들어온 작품).
 - [x] N 20개 작성, 한국어 10 / 영어 10, 짝 4쌍(N01-N11, N02-N12, N04-N13, N05-N14).
-- [ ] 제외 조건: `O` 표시는 3개(N04, N06, N10). **N13은 N04의 짝인데 `제외`가 비어 있다** → 사용자 확인 필요
+- [x] 제외 조건 4개(N04, N06, N10, N13). N04·N13은 형식(유형) 제외 질의로 메모했다.
 - [x] 질의에 작품 제목·인물 이름이 없다.
-- [ ] 사용자 확인이 필요한 곳 (아래 "확인 사항")
-- [ ] 사용자 "고정" 확인
+- [x] 확인 사항 정리(사용자, 12-01): 1 → N13을 "An escape story, but not a TV series"로 고치고 `제외` O. 2 → 그대로 두고 "형식 제외"로 표시. 3 → "떼주물"은 그대로 둔다.
+- [x] 사용자 "고정" 확인 (2026-12-01)
 
-**확인 사항** (사용자가 정한다. 정하면 Claude가 반영)
+**확인 사항** (기록용. 위에서 정리 완료)
 1. N13: `제외`를 `O`로 할지. 영어 문장 "except for the season format"은 뜻이 모호하다. 예: "An escape story, but not a TV series". 짝 질의는 같은 뜻이어야 언어 비교가 된다.
 2. N04·N13의 "시즌제 빼고"는 줄거리가 아니라 **형식(유형)** 제외다. 임베딩은 형식을 알기 어렵고, Phase 3 Query Analyzer의 유형 추출을 재는 질의가 된다. 그대로 둘지, 줄거리 내용을 빼는 조건으로 바꿀지.
 3. N03 "떼주물": 의도한 단어가 맞는지(예: 군상극). 실제 사용자 표현으로 일부러 쓴 것이면 그대로 둔다.
