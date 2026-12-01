@@ -34,14 +34,19 @@ storysearcher/
 | `storysearcher/sources/imdb.py`, `pageviews.py` | IMDb 비상업 평점 파일(`data/imdb/`), Wikimedia 조회수 API 클라이언트 |
 | `storysearcher/sources/wikipedia.py`, `wikitext.py` | 영문 Wikipedia 클라이언트(순차 1초 간격, wikitext 50문서 묶음 요청)와 파싱 함수(Phase 0 로직 이식) |
 | `storysearcher/pipeline/` | 배치 단계(`discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`)와 작업 기록(`jobs.py` → `ingestion_jobs`) |
-| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`, `stats` |
+| `storysearcher/embedding/` | Phase 2 임베딩: `inputs.py`(입력 텍스트 선택·토큰 한도, D-036), `api.py`·`similarity.py`(**사용자 직접 작성**, LEARNING_PLAN §1) |
+| `storysearcher/pipeline/embed.py` | Phase 2 `embed`: 묶음 요청·재시도·결과 검증·저장·이어서 하기·비용 집계. 임베딩 함수는 부품으로 받는다 |
+| `storysearcher/search/vector.py` | Phase 2 Baseline 벡터 검색(pgvector 코사인 거리), 작품 기반 검색, 직접 구현 코사인과의 일치 확인 |
+| `storysearcher/evaluation/` | Phase 2 평가: `metrics.py`(nDCG·RR·Recall, **사용자 직접 작성**) |
+| `tests/` | pytest. `uv run pytest`. 사용자 작성 함수의 테스트는 구현 전 실패가 정상, 실제 API 테스트는 `STORYSEARCHER_LIVE=1`일 때만 |
+| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`, `stats`, `corpus-export`, `embed-plan`, `embed`, `search` |
 | `data/` | 외부 응답 원본 캐시 (git 제외) |
 
 ### Phase 1 처리 단계
 | 단계 | 명령 | 하는 일 | 작품 상태 |
 |---|---|---|---|
 | 3. 후보 선정 | `discover` | Wikidata에서 영문 Wikipedia 문서가 있는 영화·드라마·소설을 언어판 수(인기도) 순으로 뽑고, 한국 작품은 따로 할당량을 둔다 (D-029) | `discovered` |
-| 정책 제외 | `exclude --apply` | 어린이 프로그램(Wikidata 장르·방송 채널 기준)을 제외 표시한다. 행은 지우지 않는다 (D-030) | `excluded` |
+| 정책 제외 | `exclude --apply` | 어린이 프로그램(Wikidata 장르·방송 채널 기준)을 제외 표시한다. 행은 지우지 않는다 (D-030). `--rule manual`은 사람이 확인한 개별 작품(`MANUAL_EXCLUSIONS`, D-038). 적용 후 `select`로 빈자리를 채운다 | `excluded` |
 | 4. 원본 수집 | `collect` | 영문 Wikipedia 본문(TextExtracts)과 드라마 회차 요약용 wikitext를 받아 `content_sources`에 원본 그대로 저장한다. 순차 1초 간격이고, 중단 후 재실행하면 이어서 받는다 | `fetched` / `failed` |
 | 5. 정규화 | `normalize` | 원본에서 줄거리(도입부 제외 줄거리 섹션)와 드라마 회차 요약을 추출·정제해 `text`·`text_hash`·`word_count`를 채우고, 둘 중 하나라도 150단어 이상이면 통과로 판정한다 (D-011, D-026). 네트워크 요청 없음, `--recompute`로 재판정 | `eligible` / `insufficient` |
 | 신호 수집 | `enrich` | 통과작에 선정용 신호를 붙인다: IMDb 평점·평가 수(비상업 데이터셋), 로튼토마토 지지율(Wikidata 수록값), Wikipedia 최근 12개월 조회수(영문·한국어). 선정에만 쓰고 노출하지 않는다 (D-032) | `signals` 저장 |
@@ -60,6 +65,12 @@ uv run storysearcher normalize    # 줄거리 추출·150단어 판정
 uv run storysearcher enrich       # 선정 신호 수집 (IMDb·로튼토마토·조회수)
 uv run storysearcher select       # 최종 2,000편 선정 (in_corpus)
 uv run storysearcher stats        # 유형·상태별 편수
+uv run storysearcher corpus-export  # 최종 코퍼스 목록 → data/exports/corpus.csv (엑셀용)
+uv run storysearcher embed-plan   # Phase 2: 임베딩 입력 텍스트·토큰·예상 비용 (API 요청 없음)
+uv run storysearcher embed --limit 10        # 계획만 출력. --yes를 붙여야 실제 API 호출 (embed_texts 구현 후)
+uv run storysearcher search "질의 문장"       # 자연어 검색 (API 1회)
+uv run storysearcher search --work Parasite --check  # 작품 기반 검색 + 직접 구현 코사인 vs pgvector 비교
+uv run pytest                     # 테스트
 ```
 
 ## `_docs/` — 기획·설계 문서
@@ -69,7 +80,7 @@ uv run storysearcher stats        # 유형·상태별 편수
 |---|---|
 | `README.md` | 문서 목차, 표기 규칙, 일관성 검토 결과 |
 | `PRD.md` | 무엇을·왜·어디까지 만드는가 |
-| `DECISIONS.md` | 확정 결정 D-001~D-034와 근거 (모든 문서의 기준) |
+| `DECISIONS.md` | 확정 결정 D-001~D-038와 근거 (모든 문서의 기준) |
 | `ROADMAP.md` | Phase 0~4 시간 배분, 완료 게이트, 축소 순서 |
 | `ARCHITECTURE.md` | 모듈형 모놀리스 구성, 모듈 책임 |
 | `DATA_PIPELINE.md` | 수집→정규화→적재 흐름, Phase 0 PoC 설계와 통과 기준 |
@@ -94,6 +105,7 @@ uv run storysearcher stats        # 유형·상태별 편수
 | `collect_wiki.py` | 영문 Wikipedia API로 줄거리 수집. 확보율 계산(strict/broad/narrative, 드라마는 wikitext의 회차 요약 `ShortSummary`도). 1초 간격, 원본 캐시 |
 | `DATA_SOURCE_POC.md` | Phase 0 결과 문서(초안): 소스별 확보율·길이·매칭·품질 샘플·국내 도서·게이트 판단 |
 | `collect_books.py` | 국내 도서 10권: 한국어 Wikipedia 줄거리 + 도서관 정보나루 책소개(루트 `.env`의 `DATA4LIBRARY_KEY`). 1초 간격, 캐시 `data/books_raw/`(git 제외) |
+| `collect_nl.py` | 국내 도서 10권: 국립중앙도서관 ISBN 서지정보 API의 책소개·서평 측정(루트 `.env`의 `NL_API_KEY`). 1초 간격, 캐시 `data/books_raw/`, 결과 `data/nl_results.csv` (D-028 점검, 12-01) |
 | `collect_namu.py` | 나무위키 비교 실험. 한국 드라마 9편 대상, `/줄거리` 하위 문서 추적. 3초 간격, 원본 캐시 |
 | `pyproject.toml`, `uv.lock` | `uv` 의존성(httpx, beautifulsoup4)과 고정 버전 |
 | `.env` | `WIKI_CONTACT` (Wikimedia User-Agent용 연락처). **git에 올리지 않는다** |

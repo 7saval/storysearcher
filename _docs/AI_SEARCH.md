@@ -28,7 +28,8 @@ flowchart LR
 - Baseline: OpenAI `text-embedding-3-small`(1536차원, 입력 8192토큰). 필요 시 `-large`와 비교.
 - 비교: 로컬 `bge-m3`(MIT, 1024차원, 입력 8192) — RTX 3060 12GB로 실행 가능 (D-012).
 - 한국어 질의 ↔ 영어 문서는 다국어 임베딩의 언어 간 정합성에 의존. 한국어/영어 질의를 같은 평가셋으로 비교한다. (Q-007)
-- 모델·차원은 `content_embeddings`에 기록, 모델 교체 시 재색인.
+- 모델·차원은 `content_embeddings`에 기록, 모델 교체 시 재색인. 저장·인덱스 방식과 `-large` 제외는 D-035.
+- Baseline 입력 텍스트: 작품당 1개, 줄거리 섹션 우선, 없으면 회차 요약 앞부분(입력 한도까지) (D-036). chunking은 비교 실험.
 
 ## 4. 서사 특징 추출 (Phase 3)
 - LLM Structured Output. 축은 Baseline 실패 사례에서 필요가 확인된 3개 안팎 (D-003, D-019).

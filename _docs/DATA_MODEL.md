@@ -26,7 +26,7 @@ erDiagram
 | contents | id, type(movie/series/book), **wikidata_qid(unique, 중복 제거 키)**, title, title_ko, enwiki_title, year, countries(text[]), sitelinks, external_ids(jsonb: imdb, tmdb, isbn …), status(discovered/fetched/eligible/insufficient/failed/excluded), exclusion_reason, in_corpus(최종 코퍼스, D-031), signals(jsonb: imdb_rating·imdb_votes·rt_pct·views_en·views_ko 등 선정 신호, D-032), created_at, updated_at | 시리즈는 1건 (D-014). ✅ Phase 1 구현(2026-11-30) |
 | content_sources | id, content_id, source_name, **kind(plot/episodes)**, source_url, license_tag, language, raw_payload(jsonb), section_names(text[]), text, text_hash, word_count, fetched_at, expires_at. unique(content_id, source_name, kind) | 원본 보존, 라이선스 태그로 공개 모드 필터 (D-004/005). 드라마 회차 요약은 kind=episodes 별도 행 (D-026). ✅ Phase 1 구현 |
 | content_features | id, content_id, source_id, schema_version, model, prompt_version, features(jsonb), evidence(jsonb), status | 근거 문장 필수·`unknown` 허용 (D-019). Phase 3부터 |
-| content_embeddings | id, content_id, source_id, target_kind(work/chunk/feature:*), chunk_index, model, dim, embedding, created_at | 작품·chunk 모두 저장 가능, 모델 교체 시 재색인 (D-014) |
+| content_embeddings | id, content_id, source_id, target_kind(work/chunk/feature:*), chunk_index, model, dim, embedding(차원 미지정 vector), input_hash, input_tokens, truncated, created_at. unique(content_id, model, target_kind, chunk_index), CHECK vector_dims(embedding)=dim | 작품·chunk 모두 저장 가능, 모델 교체 시 재색인 (D-014). ✅ Alembic `24e546600375`(2026-12-01, D-035). 검색 인덱스는 모델별 부분 HNSW로 별도 생성 |
 | content_relations | from_id, to_id, relation(adaptation/series/…), source | 선택. Wikidata에서 약한 정답으로도 사용 |
 | ingestion_jobs | id, job_type, params, status, counts(jsonb), error, started_at, finished_at | 배치 상태·재개 (ARCHITECTURE §5). ✅ Phase 1 구현 |
 | search_sessions | id, query, mode(nl/similar), params(jsonb), strategy, model_versions(jsonb), latency, tokens, cost, created_at | 재현성 (D-023) |
@@ -38,7 +38,7 @@ erDiagram
 `users`, `favorites`, `search_feedback`, `tropes`, `content_tropes` (D-023, D-003: 서사 축·소재는 Baseline 평가 후 필요 시 도입)
 
 ## 3. 검토 중인 설계 쟁점
-- **벡터 차원**: 모델마다 차원이 다름(OpenAI 1536/3072, bge-m3 1024). 모델별 테이블 분리 vs 차원 미지정 컬럼+부분 인덱스. Phase 2 시작 시 pgvector 공식 문서 확인 후 확정.
+- **벡터 차원** ✅ D-035 (2026-12-01): `content_embeddings.embedding`은 차원 미지정 `vector`. 모델별 부분 인덱스 `((embedding::vector(N)) vector_cosine_ops) WHERE model = ...`. 인덱스 한도 `vector` 2,000차원(pgvector v0.8.0 README).
 - **인덱스**: HNSW/IVFFlat on/off 비교는 학습 산출물 (LEARNING_PLAN).
 - **다국어 키워드 검색**: 영어 `tsvector` 우선, 한국어는 한계 인지 (D-020).
 - **재현성**: 결과 재현을 위해 색인 시점의 `text_hash`, 모델·프롬프트 버전을 세션에 기록.

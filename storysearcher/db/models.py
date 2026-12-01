@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func,
 )
+from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -73,6 +74,38 @@ class ContentSource(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 캐시 제한이 있는 소스용(TMDB)
 
     content: Mapped[Content] = relationship(back_populates="sources")
+
+
+class ContentEmbedding(Base):
+    """작품(또는 그 조각) 텍스트 1개의 임베딩 벡터 1개 (Phase 2, D-035·D-036).
+
+    모델마다 차원이 달라서(text-embedding-3-small 1536, bge-m3 1024) 벡터 열은 차원을 지정하지 않는다.
+    대신 dim 열과 CHECK로 실제 차원을 맞추고, 검색 인덱스는 모델별 부분 인덱스로 건다
+    (pgvector README FAQ "Can I store vectors with different dimensions in the same column?").
+    """
+    __tablename__ = "content_embeddings"
+    __table_args__ = (
+        # 같은 작품·모델·대상·조각 번호에는 벡터 1개만 둔다 (재실행 시 덮어쓰기)
+        UniqueConstraint("content_id", "model", "target_kind", "chunk_index", name="uq_content_embeddings_key"),
+        CheckConstraint("vector_dims(embedding) = dim", name="dim_match"),
+        # LIKE 'feature:%'는 % 이스케이프가 드라이버·Alembic을 거치며 꼬일 수 있어 left()로 쓴다
+        CheckConstraint("target_kind IN ('work', 'chunk') OR left(target_kind, 8) = 'feature:'", name="target_kind"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    content_id: Mapped[int] = mapped_column(ForeignKey("contents.id", ondelete="CASCADE"), index=True)
+    # 입력 텍스트를 가져온 원본(plot/episodes). 원본이 지워져도 벡터 기록은 남긴다
+    source_id: Mapped[int | None] = mapped_column(ForeignKey("content_sources.id", ondelete="SET NULL"))
+    target_kind: Mapped[str] = mapped_column(String(32), server_default="work")  # work=작품 단위, chunk=조각
+    chunk_index: Mapped[int] = mapped_column(Integer, server_default="0")        # work는 0
+    model: Mapped[str] = mapped_column(String(64))                               # 예: text-embedding-3-small
+    dim: Mapped[int] = mapped_column(Integer)
+    embedding = mapped_column(Vector(), nullable=False)                          # 차원 미지정 vector
+    # 실제로 모델에 넣은 텍스트(선택·자르기 후)의 sha256. 같으면 다시 임베딩하지 않는다
+    input_hash: Mapped[str] = mapped_column(String(64))
+    input_tokens: Mapped[int | None] = mapped_column(Integer)                    # 비용 계산·기록용
+    truncated: Mapped[bool] = mapped_column(Boolean, server_default="false")     # 입력 한도 때문에 잘랐는가
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class IngestionJob(Base):

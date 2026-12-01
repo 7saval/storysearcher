@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # 외부 요청 User-Agent에 넣을 연락처 (Wikimedia 정책). Phase 0의 poc/.env와 같은 값
     wiki_contact: str = ""
 
+    # Phase 2 임베딩 API 키 (루트 .env의 OPENAI_API_KEY). 값은 코드·로그에 출력하지 않는다
+    openai_api_key: str = ""
+
     @property
     def user_agent(self) -> str:
         if not self.wiki_contact:
