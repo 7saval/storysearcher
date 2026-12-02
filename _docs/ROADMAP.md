@@ -24,8 +24,8 @@
 |---|---|---|---|---|---|---|
 | 0 | 데이터 품질, 라이선스 | 서사 텍스트를 합법·충분히 확보할 수 있는가 | 수집 스크립트, 확보율 측정 | Wikipedia vs 나무위키, 책 소개 vs 줄거리 | 통과 기준 | 코퍼스·소스 확정 |
 | 1 | Python 타입·async, Pydantic, SQLAlchemy/Alembic, 정규화·중복 제거 | 이질적 소스를 단일 모델로 | Collector/Normalizer, 적재 | — | 적재 완료·정합성 | 임베딩 입력 |
-| 2 | 임베딩, 코사인 유사도, pgvector 인덱스, 평가 지표, chunking | 줄거리 의미 검색의 Baseline | 임베딩 호출·유사도 계산, nDCG/MRR 계산 | 인덱스 on/off, chunk vs 작품, API vs bge-m3 | Baseline 지표 | 개선 기법의 비교 기준 |
-| 3 | Structured Output, 환각 방지, FTS, RRF, Cross-encoder | Baseline 실패 사례 개선 | RRF, 근거 검증, 평가 자동화 | 각 기법 전후 | 상대 개선 | RAG 입력 |
+| 2 | 임베딩, 코사인 유사도, pgvector 인덱스, 평가 지표, chunking | 줄거리 의미 검색의 Baseline | 임베딩 호출·유사도 계산, nDCG/MRR 계산 | 인덱스 on/off, chunk vs 작품, API vs bge-m3, 한국어 질의 번역(Q-207 A) | Baseline 지표, 국가·언어 쏠림 판정(Q-207) | 개선 기법의 비교 기준 |
+| 3 | Structured Output, 환각 방지, FTS, RRF, Cross-encoder | Baseline 실패 사례 개선(국가·언어 쏠림 Q-207 포함) | RRF, 근거 검증, 평가 자동화 | 각 기법 전후, 서사 요소 임베딩 vs 줄거리 임베딩(Q-207 C) | 상대 개선 | RAG 입력 |
 | 4 | RAG, 근거 기반 생성, Faithfulness, 스포일러 | 설명의 환각·누출 | 프롬프트 구성·인용 검증 | 작품별 호출 vs 일괄 | 누출률·인용 일치율 | 사이클 2(앱·운영) |
 
 ## 4. 3개월 이후 (사이클 2 이후, 범위 외)
