@@ -128,6 +128,19 @@ def audit(queries: list[EvalQuery], ranked: dict[str, list[int]], works: dict[in
         top = [c for c, _ in (corpus_c + result_c).most_common(6)]
         res["country_n"] = {c: {"results": result_c[c] / len(n_ids), "corpus": corpus_c[c] / len(works)}
                             for c in top}
+        # 질의 언어별: 한국어 질의가 한국 작품을 끌어오는지(Q-007). 짝 질의(같은 뜻, 다른 언어)는 나란히 비교
+        by_lang: dict[str, list[int]] = {}
+        for q in groups["N"]:
+            by_lang.setdefault(qmap[q].lang or "?", []).extend(ranked[q][:k])
+        res["country_n_by_lang"] = {
+            lang: {"n": len(ids), **{c: sum(c in works[i].countries for i in ids) / len(ids) for c in top}}
+            for lang, ids in sorted(by_lang.items())}
+        kr = lambda q: sum("KR" in works[i].countries for i in ranked[q][:k])  # noqa: E731
+        pairs = sorted({tuple(sorted((q, qmap[q].pair))) for q in groups["N"]
+                        if qmap[q].pair and qmap[q].pair in ranked})
+        res["pairs_kr"] = [{"a": a, "b": b, "a_text": qmap[a].text, "b_text": qmap[b].text,
+                            "a_lang": qmap[a].lang, "b_lang": qmap[b].lang, "a_kr": kr(a), "b_kr": kr(b),
+                            "a_n": len(ranked[a][:k]), "b_n": len(ranked[b][:k])} for a, b in pairs]
 
     # 3. 각색(근사)
     hits = {}
@@ -166,6 +179,17 @@ def report_md(res: dict, run_id: int, strategy: str, model: str) -> str:
                   "| 국가 | 결과 | 코퍼스 |", "|---|---|---|"]
         for c, v in res["country_n"].items():
             lines.append(f"| {c} | {_pct(v['results'])} | {_pct(v['corpus'])} |")
+    if res.get("country_n_by_lang"):
+        top = list(res["country_n"])
+        lines += ["", "질의 언어별 결과 국가 분포 (Q-007: 줄거리는 영어, 질의는 한국어/영어)", "",
+                  "| 질의 언어 | 결과 수 | " + " | ".join(top) + " |", "|---|---|" + "---|" * len(top)]
+        for lang, v in res["country_n_by_lang"].items():
+            lines.append(f"| {lang} | {v['n']} | " + " | ".join(_pct(v[c]) for c in top) + " |")
+    if res.get("pairs_kr"):
+        lines += ["", "같은 뜻의 짝 질의: 상위 결과 중 한국 작품 수", "", "| 짝 | 질의 | 한국 작품 |", "|---|---|---|"]
+        for p in res["pairs_kr"]:
+            lines.append(f"| {p['a']} ({p['a_lang']}) | {p['a_text']} | {p['a_kr']}/{p['a_n']} |")
+            lines.append(f"| {p['b']} ({p['b_lang']}) | {p['b_text']} | {p['b_kr']}/{p['b_n']} |")
     a = res["adaptation"]
     lines += ["", "## 3. 각색 (제목 기반 근사, D-034)", "",
               f"작품 질의 {a['n_w']}개 중 **{a['queries_with_match']}개**에서 같은 제목 계열 작품이 결과에 나왔다(합계 {a['matches']}편). "

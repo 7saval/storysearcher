@@ -185,3 +185,15 @@ def test_audit_country_adaptation_type():
     assert res["country_n"]["KR"]["results"] == pytest.approx(1 / 2)
     md = AU.report_md(res, 1, "baseline_vector", "m")
     assert "## 2. 국가" in md and "W01 The Great Gatsby: 1위" in md
+
+
+def test_audit_country_by_query_language_and_pairs():
+    works = _works()
+    qs = [Q.EvalQuery("N01", "text", "도플갱어", lang="한국어", pair="N11"),
+          Q.EvalQuery("N11", "text", "doppelganger", lang="영어", pair="N01")]
+    res = AU.audit(qs, {"N01": [3, 4, 5], "N11": [6, 7, 4]}, works, k=10)
+    assert res["country_n_by_lang"]["한국어"]["KR"] == pytest.approx(1.0)    # 3, 4, 5 모두 KR
+    assert res["country_n_by_lang"]["영어"]["KR"] == pytest.approx(1 / 3)    # 4만 KR
+    [p] = res["pairs_kr"]
+    assert (p["a"], p["a_kr"], p["b"], p["b_kr"]) == ("N01", 3, "N11", 1)
+    assert "질의 언어별" in AU.report_md(res, 1, "s", "m")
