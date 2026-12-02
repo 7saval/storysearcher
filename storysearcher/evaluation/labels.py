@@ -93,42 +93,63 @@ def _excerpts(session, content_ids: list[int]) -> dict[int, str]:
     return out
 
 
+USER_COLUMNS = ("점수", "각색", "메모")  # 사람이 채우는 칸. 이 칸만 기존 파일 값을 그대로 쓴다
+
+
 def pool(session, queries: list[EvalQuery], ranked_lists: Iterable[dict[str, list[int]]], k: int = 10,
-         path: Path = DEFAULT_PATH) -> tuple[int, int]:
-    """실행 결과들의 상위 k개를 CSV에 합친다. 반환: (기존 행 수, 새로 추가한 행 수)."""
+         path: Path = DEFAULT_PATH) -> tuple[int, int, int]:
+    """실행 결과들의 상위 k개를 CSV에 합친다. 반환: (기존 행 수, 새로 추가한 행 수, 복구한 기존 행 수).
+
+    자동 복구: 기존 행도 고정 칸(질의·제목·줄거리 등)을 DB와 질의셋에서 다시 만든다. 엑셀이 cp949로 저장해
+    글자가 '?'로 바뀌거나 '9-1-1' 같은 제목을 날짜로 바꿔도 원래대로 돌아온다. 사용자 칸(점수·각색·메모)은
+    파일 값을 그대로 쓴다. 바뀐 것이 없으면 파일을 다시 쓰지 않는다.
+    """
     existing = _read_rows(path)
-    have = {(r["질의ID"], int(r["작품id"])) for r in existing}
+    user = {(r["질의ID"].strip(), int(r["작품id"])): {c: r.get(c) or "" for c in USER_COLUMNS} for r in existing}
     qmap = {q.id: q for q in queries}
+    unknown = {q for q, _ in user} - set(qmap)
+    if unknown:
+        raise ValueError(f"CSV에 질의셋에 없는 질의 ID가 있다: {sorted(unknown)}")
+    pairs = list(user)
     new_pairs: list[tuple[str, int]] = []
     for ranked in ranked_lists:
         for qid, ids in ranked.items():
             if qid not in qmap:
                 raise ValueError(f"질의셋에 없는 질의 ID: {qid}")
             for cid in ids[:k]:
-                if (qid, cid) not in have:
-                    have.add((qid, cid))
+                if (qid, cid) not in user and (qid, cid) not in new_pairs:
                     new_pairs.append((qid, cid))
-    if new_pairs or not path.exists():
-        cids = sorted({c for _, c in new_pairs} | {q.content_id for q in queries if q.content_id})
-        meta = {r.id: r for r in session.execute(select(Content.id, Content.type, Content.title, Content.title_ko,
-                                                        Content.year, Content.enwiki_title)
-                                                 .where(Content.id.in_(cids)))} if cids else {}
-        excerpts = _excerpts(session, [c for _, c in new_pairs]) if new_pairs else {}
-        titles_ko = {cid: m.title_ko for cid, m in meta.items()}
-        added = []
-        for qid, cid in new_pairs:
-            m = meta[cid]
-            added.append({
-                "질의ID": qid, "질의": _query_label(qmap[qid], titles_ko), "작품id": str(cid),
-                "유형": TYPE_LABEL[m.type], "제목": m.title, "한국어 제목": m.title_ko or "",
-                "연도": str(m.year or ""), "점수": "", "각색": "", "메모": "",
-                "줄거리 앞부분": excerpts.get(cid, ""),
-                "Wikipedia": "https://en.wikipedia.org/wiki/" + quote((m.enwiki_title or m.title).replace(" ", "_")),
-            })
-        rows = existing + added
-        rows.sort(key=lambda r: (r["질의ID"], r["제목"].casefold(), int(r["작품id"])))
+    pairs += new_pairs
+    if not pairs and path.exists():
+        return 0, 0, 0
+    cids = sorted({c for _, c in pairs} | {q.content_id for q in queries if q.content_id})
+    meta = {r.id: r for r in session.execute(select(Content.id, Content.type, Content.title, Content.title_ko,
+                                                    Content.year, Content.enwiki_title)
+                                             .where(Content.id.in_(cids)))} if cids else {}
+    missing = sorted({c for _, c in pairs} - set(meta))
+    if missing:
+        raise LookupError(f"DB에 없는 작품 id: {missing[:10]}")
+    excerpts = _excerpts(session, sorted({c for _, c in pairs})) if pairs else {}
+    titles_ko = {cid: m.title_ko for cid, m in meta.items()}
+    rows = []
+    for qid, cid in pairs:
+        m = meta[cid]
+        rows.append({
+            "질의ID": qid, "질의": _query_label(qmap[qid], titles_ko), "작품id": str(cid),
+            "유형": TYPE_LABEL[m.type], "제목": m.title, "한국어 제목": m.title_ko or "",
+            "연도": str(m.year or ""), **user.get((qid, cid), {c: "" for c in USER_COLUMNS}),
+            "줄거리 앞부분": excerpts.get(cid, ""),
+            "Wikipedia": "https://en.wikipedia.org/wiki/" + quote((m.enwiki_title or m.title).replace(" ", "_")),
+        })
+    rows.sort(key=lambda r: (r["질의ID"], r["제목"].casefold(), int(r["작품id"])))
+    by_key = {(r["질의ID"].strip(), r["작품id"].strip()): r for r in existing}
+    repaired = sum(1 for r in rows if (old := by_key.get((r["질의ID"], r["작품id"])))
+                   and any((old.get(c) or "") != r[c] for c in COLUMNS if c not in USER_COLUMNS))
+    unchanged = (not new_pairs and not repaired and path.exists() and path.read_bytes().startswith(b"\xef\xbb\xbf")
+                 and [(r["질의ID"], r["작품id"]) for r in existing] == [(r["질의ID"], r["작품id"]) for r in rows])
+    if not unchanged:
         _write_rows(path, rows)
-    return len(existing), len(new_pairs)
+    return len(existing), len(new_pairs), repaired
 
 
 def read_labels(path: Path = DEFAULT_PATH) -> Labels:

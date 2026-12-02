@@ -96,7 +96,7 @@ def test_pool_adds_only_new_pairs_and_keeps_scores(db, tmp_path):
     with session_scope() as s:
         ids = s.scalars(select(Content.id).where(Content.in_corpus).order_by(Content.id).limit(4)).all()
         qs = [Q.EvalQuery("N01", "text", "아무 질의"), Q.EvalQuery("N02", "text", "다른 질의")]
-        assert LB.pool(s, qs, [{"N01": [ids[0], ids[1]]}], path=path) == (0, 2)
+        assert LB.pool(s, qs, [{"N01": [ids[0], ids[1]]}], path=path) == (0, 2, 0)
         rows = _rows(path)
         assert list(rows[0]) == LB.COLUMNS
         assert "순위" not in rows[0] and "유사도" not in rows[0]             # 순위·점수는 숨긴다
@@ -105,12 +105,34 @@ def test_pool_adds_only_new_pairs_and_keeps_scores(db, tmp_path):
             r["점수"], r["메모"] = "3", "직접 쓴 메모"
         LB._write_rows(path, rows)
         # 두 번째 실행: 겹치는 1건은 건너뛰고 새 쌍만 추가
-        assert LB.pool(s, qs, [{"N01": [ids[1], ids[2]], "N02": [ids[3]]}], path=path) == (2, 2)
+        assert LB.pool(s, qs, [{"N01": [ids[1], ids[2]], "N02": [ids[3]]}], path=path) == (2, 2, 0)
     rows = _rows(path)
     assert len(rows) == 4
     kept = [r for r in rows if r["점수"] == "3"]
     assert len(kept) == 2 and all(r["메모"] == "직접 쓴 메모" for r in kept)
     assert [r["질의ID"] for r in rows] == sorted(r["질의ID"] for r in rows)  # 질의별로 모여 있다
+
+
+def test_pool_repairs_fixed_columns_broken_by_excel(db, tmp_path):
+    """엑셀이 cp949로 저장해 글자가 '?'가 되고 제목이 날짜로 바뀐 경우: 고정 칸만 복구, 사용자 칸은 보존."""
+    path = tmp_path / "labels.csv"
+    with session_scope() as s:
+        ids = s.scalars(select(Content.id).where(Content.in_corpus).order_by(Content.id).limit(2)).all()
+        qs = [Q.EvalQuery("N11", "text", "Works featuring a doppelgänger theme")]
+        LB.pool(s, qs, [{"N11": list(ids)}], path=path)
+        rows = _rows(path)
+        original = {r["작품id"]: (r["제목"], r["줄거리 앞부분"]) for r in rows}
+        rows[0]["제목"], rows[0]["질의"], rows[0]["줄거리 앞부분"] = "2009-01-01", "Works featuring a doppelg?nger theme", "?"
+        rows[0]["점수"], rows[0]["각색"], rows[0]["메모"] = "2", "", "직접 쓴 메모"
+        rows[1]["점수"] = "0"
+        _write_label_csv(path, rows, encoding="cp949")
+        # 새 행 0, 복구 2: 0행은 직접 망가뜨렸고, 1행도 cp949 저장에서 질의의 'ä'가 '?'로 바뀌었다
+        assert LB.pool(s, qs, [], path=path) == (2, 0, 2)
+    fixed = _rows(path)                                                     # UTF-8(BOM)로 다시 저장됨
+    assert {r["작품id"]: (r["제목"], r["줄거리 앞부분"]) for r in fixed} == original
+    assert all(r["질의"] == "Works featuring a doppelgänger theme" for r in fixed)
+    assert {r["작품id"]: (r["점수"], r["메모"]) for r in fixed} == {rows[0]["작품id"]: ("2", "직접 쓴 메모"),
+                                                                    rows[1]["작품id"]: ("0", "")}
 
 
 def test_pool_rejects_unknown_query(db, tmp_path):
@@ -120,7 +142,8 @@ def test_pool_rejects_unknown_query(db, tmp_path):
 
 
 def _write_label_csv(path, rows, encoding="utf-8-sig"):
-    with open(path, "w", encoding=encoding, newline="") as f:
+    # errors="replace": 엑셀처럼 cp949에 없는 글자는 '?'로 바꿔 저장한다
+    with open(path, "w", encoding=encoding, errors="replace", newline="") as f:
         w = csv.DictWriter(f, fieldnames=LB.COLUMNS, extrasaction="ignore")
         w.writeheader()
         for r in rows:

@@ -329,7 +329,10 @@ def eval_pool_cmd(
     k: int = typer.Option(10, help="실행마다 상위 몇 개를 넣을지"),
     out: str = typer.Option("_docs/eval/labels_v1.csv", help="라벨링 CSV 경로 (D-039)"),
 ) -> None:
-    """⑧ 라벨링 CSV에 아직 없는 (질의, 작품) 쌍만 추가한다. 이미 매긴 점수는 건드리지 않는다."""
+    """⑧ 라벨링 CSV에 아직 없는 (질의, 작품) 쌍만 추가한다. 이미 매긴 점수는 건드리지 않는다.
+
+    엑셀 저장으로 깨진 고정 칸(글자 '?', 날짜로 바뀐 제목)도 DB 원본으로 복구한다. 엑셀을 닫고 실행한다.
+    """
     from pathlib import Path
 
     from storysearcher.db import session_scope
@@ -340,8 +343,10 @@ def eval_pool_cmd(
     with session_scope() as s:
         qs = Q.resolve(s, Q.load())
         lists = [runner.load_run(s, r)[1] for r in run]
-        before, added = LB.pool(s, qs, lists, k=k, path=Path(out))
+        before, added, repaired = LB.pool(s, qs, lists, k=k, path=Path(out))
     typer.echo(f"{out}: 기존 {before}행 + 새로 추가 {added}행 = {before + added}행 (순위는 숨기고 질의 안에서 제목순)")
+    if repaired:
+        typer.echo(f"  고정 칸(제목·줄거리 등)을 DB 원본으로 복구한 행: {repaired} (점수·각색·메모는 그대로, UTF-8로 저장)")
 
 
 @app.command("eval-audit")
