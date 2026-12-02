@@ -1,11 +1,13 @@
 """Phase 1 테이블: contents, content_sources, ingestion_jobs (DATA_MODEL.md §1, D-014).
+Phase 2 테이블: content_embeddings(D-035), evaluation_runs·evaluation_results(D-040).
 
-나머지 테이블(content_features, content_embeddings, search_*, evaluation_*)은 해당 Phase에서 추가한다.
+나머지 테이블(content_features, search_*)은 해당 Phase에서 추가한다.
+평가 질의는 _docs/eval/queries_v1.md, 라벨은 _docs/eval/labels_v1.csv가 원본이라 표로 두지 않는다(D-040).
 """
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func,
+    BigInteger, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func,
 )
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -106,6 +108,40 @@ class ContentEmbedding(Base):
     input_tokens: Mapped[int | None] = mapped_column(Integer)                    # 비용 계산·기록용
     truncated: Mapped[bool] = mapped_column(Boolean, server_default="false")     # 입력 한도 때문에 잘랐는가
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EvaluationRun(Base):
+    """평가 실행 1회 (D-023 재현성, D-040). 같은 조건으로 다시 돌리거나 방식끼리 비교할 때 이 기록을 본다."""
+    __tablename__ = "evaluation_runs"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    query_set: Mapped[str] = mapped_column(String(32))              # 예: queries_v1
+    query_set_sha256: Mapped[str] = mapped_column(String(64))       # 질의 파일 내용의 지문. 고정 후 바뀌지 않았음을 보인다
+    strategy: Mapped[str] = mapped_column(String(64))               # 예: baseline_vector
+    model: Mapped[str] = mapped_column(String(64))
+    params: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # k, dim 등
+    git_commit: Mapped[str | None] = mapped_column(String(40))
+    git_dirty: Mapped[bool | None] = mapped_column(Boolean)         # 커밋하지 않은 변경이 있었는가
+    query_tokens: Mapped[int] = mapped_column(Integer, server_default="0")  # 자연어 질의 임베딩에 쓴 토큰
+    metrics: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # eval-score 결과(라벨링 후)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EvaluationResult(Base):
+    """평가 실행 1회에서 질의 1개의 결과 1줄(순위·작품·유사도)."""
+    __tablename__ = "evaluation_results"
+    __table_args__ = (
+        UniqueConstraint("run_id", "query_id", "rank", name="uq_evaluation_results_key"),
+        CheckConstraint("rank >= 1", name="rank_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("evaluation_runs.id", ondelete="CASCADE"), index=True)
+    query_id: Mapped[str] = mapped_column(String(8))                # W01, N01
+    rank: Mapped[int] = mapped_column(Integer)                      # 1부터
+    content_id: Mapped[int] = mapped_column(ForeignKey("contents.id", ondelete="CASCADE"))
+    score: Mapped[float] = mapped_column(Float)                     # 코사인 유사도(1 − 거리)
 
 
 class IngestionJob(Base):

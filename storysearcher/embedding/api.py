@@ -6,7 +6,10 @@
 테스트: STORYSEARCHER_LIVE=1 uv run pytest tests/test_embedding_api.py
   (실제 OpenAI API를 부른다. 짧은 문장 몇 개라 비용은 1센트 미만)
 """
+import httpx
+
 from storysearcher.config import get_settings
+
 
 DEFAULT_MODEL = "text-embedding-3-small"
 DIMENSIONS = {"text-embedding-3-small": 1536}
@@ -23,5 +26,26 @@ def embed_texts(texts: list[str], model: str = DEFAULT_MODEL) -> list[list[float
 
     힌트는 시작할 때 Claude에게 요청한다(어떤 주소로, 어떤 형식으로 보내고, 응답에서 무엇을 꺼내는지).
     """
-    _ = get_settings().openai_api_key
-    raise NotImplementedError("사용자 직접 작성: 임베딩 API 호출 (LEARNING_PLAN §1)")
+    # 1. API 키 꺼내기 (get_settings().openai_api_key) — 절대 print하지 않는다
+    api_key = get_settings().openai_api_key
+    # 2. httpx.post로 요청 보내기: 주소, 헤더(Authorization), 본문(model, input), timeout
+    res = httpx.post(
+        "https://api.openai.com/v1/embeddings",
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={
+            "model": model,
+            "input": texts,
+        },
+        timeout=60,
+    )
+    # 3. 실패면 예외 올리기 (상태 코드가 200이 아니면)
+    res.raise_for_status()
+    # 4. 응답을 dict로 바꾸고, "data" 목록 꺼내기
+    body = res.json()
+    items = body["data"]
+    # 5. data를 index 기준으로 정렬
+    items.sort(key=lambda item: item["index"])
+    # 6. 각 항목의 "embedding"만 모아 list로 return
+    embeddings = [i["embedding"] for i in items]
+    return embeddings
+

@@ -57,19 +57,67 @@ def _scrub(msg: str) -> str:
     return msg.replace(key, "***") if key else msg
 
 
+# 기다려도 풀리지 않는 429. OpenAI는 잔액·한도 부족에도 429를 쓰고, 본문 error.type/code로 구분한다
+# (2026-12-02 실측: type=insufficient_quota, code=credit_balance_exhausted)
+QUOTA_CODES = {"insufficient_quota", "credit_balance_exhausted"}
+RETRY_STATUS = {408, 409, 429}  # 그 밖의 4xx(400 형식 오류, 401 키 오류 등)는 다시 보내도 같다
+
+
+@dataclass
+class HttpFailure:
+    status: int
+    type: str
+    code: str
+    message: str
+
+    @property
+    def is_quota(self) -> bool:
+        return bool({self.type, self.code} & QUOTA_CODES)
+
+    def __str__(self) -> str:
+        label = " ".join(x for x in (self.type, self.code) if x)
+        return f"HTTP {self.status}" + (f" {label}" if label else "") + (f": {self.message}" if self.message else "")
+
+
+def http_failure(e: Exception) -> HttpFailure | None:
+    """예외에 HTTP 응답이 붙어 있으면 상태 코드와 본문의 error 필드를 꺼낸다. 없으면(네트워크 오류 등) None.
+
+    사용자 함수(embed_texts)가 httpx의 raise_for_status()로 올린 HTTPStatusError는 .response를 갖는다.
+    """
+    resp = getattr(e, "response", None)
+    status = getattr(resp, "status_code", None)
+    if not isinstance(status, int):
+        return None
+    try:
+        err = resp.json().get("error") or {}
+    except Exception:  # noqa: BLE001 - 본문이 JSON이 아닐 수 있다
+        err = {}
+    return HttpFailure(status, str(err.get("type") or ""), str(err.get("code") or ""), str(err.get("message") or ""))
+
+
 def call_with_retry(fn: EmbedFn, texts: list[str], attempts: int = 5,
                     sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print) -> list[list[float]]:
-    """일시적 오류(네트워크, 429, 5xx 등)는 2, 4, 8…초 기다렸다 다시 시도한다."""
+    """일시적 오류(네트워크, 408·409·429, 5xx)는 2, 4, 8…초 기다렸다 다시 시도한다.
+
+    다시 보내도 결과가 같은 오류는 바로 멈춘다: 코드 문제(NO_RETRY), 잔액·한도 부족 429, 그 밖의 4xx.
+    """
     for attempt in range(1, attempts + 1):
         try:
             return fn(texts)
         except NO_RETRY:
             raise
         except Exception as e:  # noqa: BLE001 - 사용자 함수가 어떤 라이브러리 예외를 올릴지 모른다
+            http = http_failure(e)
+            if http is not None and http.is_quota:
+                raise EmbedError(_scrub(f"잔액·한도 부족이라 재시도하지 않는다 ({http})")[:500]) from None
+            if http is not None and http.status < 500 and http.status not in RETRY_STATUS:
+                raise EmbedError(_scrub(f"다시 보내도 같은 오류라 재시도하지 않는다 ({http})")[:500]) from None
             if attempt == attempts:
-                raise EmbedError(_scrub(f"{type(e).__name__}: {e}")[:500]) from None
+                detail = str(http) if http is not None else f"{type(e).__name__}: {e}"
+                raise EmbedError(_scrub(detail)[:500]) from None
             wait = 2 ** attempt
-            log(f"  재시도 {attempt}/{attempts - 1}: {type(e).__name__} → {wait}초 대기")
+            reason = f"HTTP {http.status} {http.code}".rstrip() if http is not None else type(e).__name__
+            log(f"  재시도 {attempt}/{attempts - 1}: {reason} → {wait}초 대기")
             sleep(wait)
     raise AssertionError("unreachable")
 

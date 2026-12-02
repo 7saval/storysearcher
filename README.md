@@ -29,7 +29,7 @@ storysearcher/
 | `docker-compose.yml` | 로컬 PostgreSQL 17 + pgvector 0.8.0 (127.0.0.1:5432) |
 | `alembic.ini`, `migrations/` | DB 스키마 마이그레이션 |
 | `storysearcher/config.py` | `.env` 기반 설정(DB 접속, 연락처) |
-| `storysearcher/db/` | ORM 모델(`contents`, `content_sources`, `ingestion_jobs`), 세션 |
+| `storysearcher/db/` | ORM 모델(`contents`, `content_sources`, `ingestion_jobs`, `content_embeddings`, `evaluation_runs`·`evaluation_results`), 세션 |
 | `storysearcher/sources/wikidata.py` | Wikidata SPARQL 클라이언트(연락처 UA, 2초 간격, 재시도, `data/wikidata/` 캐시)와 후보 조회 쿼리 |
 | `storysearcher/sources/imdb.py`, `pageviews.py` | IMDb 비상업 평점 파일(`data/imdb/`), Wikimedia 조회수 API 클라이언트 |
 | `storysearcher/sources/wikipedia.py`, `wikitext.py` | 영문 Wikipedia 클라이언트(순차 1초 간격, wikitext 50문서 묶음 요청)와 파싱 함수(Phase 0 로직 이식) |
@@ -37,9 +37,9 @@ storysearcher/
 | `storysearcher/embedding/` | Phase 2 임베딩: `inputs.py`(입력 텍스트 선택·토큰 한도, D-036), `api.py`·`similarity.py`(**사용자 직접 작성**, LEARNING_PLAN §1) |
 | `storysearcher/pipeline/embed.py` | Phase 2 `embed`: 묶음 요청·재시도·결과 검증·저장·이어서 하기·비용 집계. 임베딩 함수는 부품으로 받는다 |
 | `storysearcher/search/vector.py` | Phase 2 Baseline 벡터 검색(pgvector 코사인 거리), 작품 기반 검색, 직접 구현 코사인과의 일치 확인 |
-| `storysearcher/evaluation/` | Phase 2 평가: `metrics.py`(nDCG·RR·Recall, **사용자 직접 작성**) |
+| `storysearcher/evaluation/` | Phase 2 평가: `queries.py`(질의셋 로더, 유형+제목으로 작품 특정), `runner.py`(실행·저장, D-040), `labels.py`(라벨링 CSV 풀링·읽기, D-039), `audit.py`(자동 점검 ⑨: 인기도·국가·각색·유형 쏠림), `metrics.py`(nDCG·RR·Recall)·`scoring.py`(`score_run`, 평가 러너 핵심) **사용자 직접 작성** |
 | `tests/` | pytest. `uv run pytest`. 사용자 작성 함수의 테스트는 구현 전 실패가 정상, 실제 API 테스트는 `STORYSEARCHER_LIVE=1`일 때만 |
-| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`, `stats`, `corpus-export`, `embed-plan`, `embed`, `search` |
+| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`, `stats`, `corpus-export`, `embed-plan`, `embed`, `search`, `eval-run`, `eval-pool`, `eval-audit`, `eval-score` |
 | `data/` | 외부 응답 원본 캐시 (git 제외) |
 
 ### Phase 1 처리 단계
@@ -70,6 +70,10 @@ uv run storysearcher embed-plan   # Phase 2: 임베딩 입력 텍스트·토큰�
 uv run storysearcher embed --limit 10        # 계획만 출력. --yes를 붙여야 실제 API 호출 (embed_texts 구현 후)
 uv run storysearcher search "질의 문장"       # 자연어 검색 (API 1회)
 uv run storysearcher search --work Parasite --check  # 작품 기반 검색 + 직접 구현 코사인 vs pgvector 비교
+uv run storysearcher eval-run                # ⑧ 평가 실행 계획(질의셋 50개). --yes로 실행(자연어 질의 임베딩 API 1회) → evaluation_runs
+uv run storysearcher eval-pool --run 1       # 라벨링 CSV(_docs/eval/labels_v1.csv)에 새 (질의, 작품) 쌍만 추가. 점수는 보존
+uv run storysearcher eval-audit --run 1      # ⑨ 자동 점검 보고서 → _docs/eval/runs/run_1_audit.md (라벨 불필요)
+uv run storysearcher eval-score --run 1      # 라벨링 후: 지표(각색 포함/제외, D-039) → evaluation_runs.metrics
 uv run pytest                     # 테스트
 ```
 
@@ -80,7 +84,7 @@ uv run pytest                     # 테스트
 |---|---|
 | `README.md` | 문서 목차, 표기 규칙, 일관성 검토 결과 |
 | `PRD.md` | 무엇을·왜·어디까지 만드는가 |
-| `DECISIONS.md` | 확정 결정 D-001~D-038와 근거 (모든 문서의 기준) |
+| `DECISIONS.md` | 확정 결정 D-001~D-040와 근거 (모든 문서의 기준) |
 | `ROADMAP.md` | Phase 0~4 시간 배분, 완료 게이트, 축소 순서 |
 | `ARCHITECTURE.md` | 모듈형 모놀리스 구성, 모듈 책임 |
 | `DATA_PIPELINE.md` | 수집→정규화→적재 흐름, Phase 0 PoC 설계와 통과 기준 |

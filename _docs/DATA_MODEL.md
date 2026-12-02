@@ -31,8 +31,8 @@ erDiagram
 | ingestion_jobs | id, job_type, params, status, counts(jsonb), error, started_at, finished_at | 배치 상태·재개 (ARCHITECTURE §5). ✅ Phase 1 구현 |
 | search_sessions | id, query, mode(nl/similar), params(jsonb), strategy, model_versions(jsonb), latency, tokens, cost, created_at | 재현성 (D-023) |
 | search_results | session_id, content_id, rank, score, stage_scores(jsonb), explanation(jsonb) | 단계별 점수 보존 |
-| evaluation_datasets / evaluation_queries / evaluation_judgments | 질의·0~3점 라벨, 질의셋 버전 | 질의셋은 Baseline 전 고정 (D-008) |
-| evaluation_runs / evaluation_results | 전략·모델·프롬프트 버전, 지표, 질의별 결과 | 전후 비교 |
+| ~~evaluation_datasets / evaluation_queries / evaluation_judgments~~ | 질의·0~3점 라벨, 질의셋 버전 | 질의셋은 Baseline 전 고정 (D-008). **D-040: 표로 만들지 않는다.** 질의는 `_docs/eval/queries_v1.md`, 라벨은 `_docs/eval/labels_v1.csv`(git)가 원본. 실행 기록에 질의 파일 sha256을 남긴다 |
+| evaluation_runs / evaluation_results | runs: id, query_set, query_set_sha256, strategy, model, params(jsonb), git_commit, git_dirty, query_tokens, metrics(jsonb), notes, created_at. results: run_id, query_id(W01·N01), rank, content_id, score. unique(run_id, query_id, rank) | 전후 비교. ✅ Alembic `588af5267086`(2026-12-02, D-040) |
 
 ## 2. 제외 (3개월 밖)
 `users`, `favorites`, `search_feedback`, `tropes`, `content_tropes` (D-023, D-003: 서사 축·소재는 Baseline 평가 후 필요 시 도입)

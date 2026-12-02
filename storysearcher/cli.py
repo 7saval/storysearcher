@@ -279,6 +279,136 @@ def search_cmd(
                        f"({'일치' if diff < 1e-6 else '불일치 — 구현 확인 필요'})")
 
 
+@app.command("eval-run")
+def eval_run_cmd(
+    model: str = typer.Option("text-embedding-3-small", help="임베딩 모델"),
+    k: int = typer.Option(10, help="질의당 결과 수 (D-037: 10)"),
+    price_per_m: float = typer.Option(0.02, help="100만 토큰당 가격(USD, D-012 확인 단가)"),
+    notes: str = typer.Option("", help="실행 메모(예: Baseline 1차)"),
+    yes: bool = typer.Option(False, "--yes", help="실제로 실행한다(자연어 질의 임베딩 API 1회). 생략하면 계획만"),
+) -> None:
+    """⑧ Baseline 평가 실행: 질의셋 50개를 검색해 evaluation_runs/results에 저장한다 (D-023, D-040)."""
+    from storysearcher.db import session_scope
+    from storysearcher.embedding.api import DIMENSIONS, embed_texts
+    from storysearcher.embedding.inputs import openai_tokenizer
+    from storysearcher.evaluation import queries as Q
+    from storysearcher.evaluation import runner
+    from storysearcher.pipeline import embed as emb
+
+    if model not in DIMENSIONS:
+        raise typer.BadParameter(f"차원을 모르는 모델: {model}")
+    qs = Q.load()
+    sha = Q.file_sha256()
+    with session_scope() as s:
+        qs = Q.resolve(s, qs)
+    tok = openai_tokenizer(model)
+    texts = [q for q in qs if q.kind == "text"]
+    tokens = sum(len(tok.encode(q.text)) for q in texts)
+    typer.echo(f"질의셋 {Q.DEFAULT_PATH} (sha256 {sha[:12]}…) | 작품 질의 {len(qs) - len(texts)}개(API 없음) | "
+               f"자연어 질의 {len(texts)}개 → API 요청 1번, 토큰 {tokens:,}, 예상 비용 ${tokens / 1e6 * price_per_m:.6f} | "
+               f"모델 {model} | k={k}")
+    if not yes:
+        typer.echo("계획만 출력했다. 실제로 실행하려면 --yes를 붙인다.")
+        return
+    embed_fn = (lambda batch: emb.call_with_retry(lambda t: embed_texts(t, model), batch, log=typer.echo))
+    with session_scope() as s:
+        out = runner.run_baseline(s, qs, embed_fn, model, DIMENSIONS[model], k,
+                                  count_tokens=lambda t: len(tok.encode(t)))
+    run_id = runner.save_run(out, query_set=Q.DEFAULT_PATH.stem, query_set_sha256=sha,
+                             strategy=runner.STRATEGY_BASELINE, model=model,
+                             params={"k": k, "dim": DIMENSIONS[model]}, notes=notes or None)
+    commit, dirty = runner.git_state()
+    typer.echo(f"평가 실행 {run_id} 저장: 질의 {len(out.results)}개 × 상위 {k}개 | 질의 토큰 {out.query_tokens:,} | "
+               f"커밋 {commit[:7] if commit else '?'}{' (미커밋 변경 있음)' if dirty else ''}")
+    typer.echo(f"다음: uv run storysearcher eval-pool --run {run_id}  /  eval-audit --run {run_id}")
+
+
+@app.command("eval-pool")
+def eval_pool_cmd(
+    run: list[int] = typer.Option(..., "--run", help="풀링할 평가 실행 id (여러 번 가능)"),
+    k: int = typer.Option(10, help="실행마다 상위 몇 개를 넣을지"),
+    out: str = typer.Option("_docs/eval/labels_v1.csv", help="라벨링 CSV 경로 (D-039)"),
+) -> None:
+    """⑧ 라벨링 CSV에 아직 없는 (질의, 작품) 쌍만 추가한다. 이미 매긴 점수는 건드리지 않는다."""
+    from pathlib import Path
+
+    from storysearcher.db import session_scope
+    from storysearcher.evaluation import labels as LB
+    from storysearcher.evaluation import queries as Q
+    from storysearcher.evaluation import runner
+
+    with session_scope() as s:
+        qs = Q.resolve(s, Q.load())
+        lists = [runner.load_run(s, r)[1] for r in run]
+        before, added = LB.pool(s, qs, lists, k=k, path=Path(out))
+    typer.echo(f"{out}: 기존 {before}행 + 새로 추가 {added}행 = {before + added}행 (순위는 숨기고 질의 안에서 제목순)")
+
+
+@app.command("eval-audit")
+def eval_audit_cmd(
+    run: int = typer.Option(..., "--run", help="평가 실행 id"),
+    k: int = typer.Option(10, help="상위 몇 개를 볼지"),
+    out: str = typer.Option("", help="보고서 경로 (기본: _docs/eval/runs/run_<id>_audit.md)"),
+) -> None:
+    """⑨ 자동 점검: 인기도·국가·각색(근사)·유형 쏠림을 코퍼스와 비교한다. 라벨 불필요, API 없음."""
+    from pathlib import Path
+
+    from storysearcher.db import session_scope
+    from storysearcher.evaluation import audit as AU
+    from storysearcher.evaluation import queries as Q
+    from storysearcher.evaluation import runner
+
+    with session_scope() as s:
+        qs = Q.resolve(s, Q.load())
+        r, ranked = runner.load_run(s, run)
+        strategy, model = r.strategy, r.model
+        works = AU.load_corpus(s)
+    res = AU.audit(qs, ranked, works, k)
+    md = AU.report_md(res, run, strategy, model)
+    path = Path(out or f"_docs/eval/runs/run_{run}_audit.md")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(md, encoding="utf-8")
+    typer.echo(md)
+    typer.echo(f"보고서 저장: {path}")
+
+
+@app.command("eval-score")
+def eval_score_cmd(
+    run: int = typer.Option(..., "--run", help="평가 실행 id"),
+    k: int = typer.Option(10, help="상위 몇 개를 볼지"),
+    labels_path: str = typer.Option("_docs/eval/labels_v1.csv", "--labels", help="채점한 라벨링 CSV"),
+) -> None:
+    """라벨링 후: 지표를 각색 포함/제외 두 버전으로 계산해 evaluation_runs.metrics에 저장한다 (D-039)."""
+    import json
+    from pathlib import Path
+
+    from storysearcher.db import EvaluationRun, session_scope
+    from storysearcher.evaluation import labels as LB
+    from storysearcher.evaluation import runner
+    from storysearcher.evaluation.scoring import score_run
+
+    lab = LB.read_labels(Path(labels_path))
+    with session_scope() as s:
+        _, ranked = runner.load_run(s, run)
+    missing = sum(1 for q, ids in ranked.items() for c in ids[:k] if c not in lab.scores.get(q, {}))
+    if missing:
+        typer.echo(f"주의: 이 실행의 상위 {k}개 중 {missing}건이 아직 채점되지 않았다(0점으로 계산된다). "
+                   f"CSV의 빈 점수 칸 {lab.unscored}개")
+    groups = {"전체": ranked, "W": {q: v for q, v in ranked.items() if q.startswith("W")},
+              "N": {q: v for q, v in ranked.items() if q.startswith("N")}}
+    try:
+        metrics = {ver: {g: score_run(r, lab.scores, k, exclude=ex) for g, r in groups.items() if r}
+                   for ver, ex in (("포함", None), ("제외", lab.adaptations))}
+    except NotImplementedError:
+        typer.echo("score_run 또는 metrics.py가 아직 구현되지 않았다 (evaluation/scoring.py, metrics.py, 사용자 직접 작성)")
+        raise typer.Exit(1)
+    summary = {ver: {g: v["mean"] for g, v in m.items()} for ver, m in metrics.items()}
+    with session_scope() as s:
+        s.get(EvaluationRun, run).metrics = {"k": k, "labels": labels_path, "unscored_in_run": missing, **metrics}
+    typer.echo(json.dumps(summary, ensure_ascii=False, indent=2))
+    typer.echo("방식 비교·채택 판단은 '제외' 버전으로 한다 (D-039)")
+
+
 @app.callback()
 def main() -> None:
     """Typer가 단일 명령도 하위 명령으로 다루도록 하는 콜백."""

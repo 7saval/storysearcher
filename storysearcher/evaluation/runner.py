@@ -1,0 +1,91 @@
+"""평가 실행: 질의셋 50개를 한 검색 방식으로 돌려 결과를 evaluation_runs/results에 저장한다 (D-023, D-040).
+
+Claude 작성 부분(배관). 결과를 지표로 모으는 핵심 로직 score_run은 사용자 직접 작성(scoring.py, LEARNING_PLAN §1).
+
+Baseline(strategy=baseline_vector)
+  - 작품 질의(W): 저장된 그 작품의 벡터로 검색, 자기 자신 제외. API 요청 없음.
+  - 자연어 질의(N): 질의 문장을 그대로 임베딩해 검색. 20문장을 요청 1번에 보낸다.
+    제외 조건("~빼고")도 문장 그대로 넣는다. Baseline에는 제외를 처리하는 장치가 없고, 그 한계를 재는 것이 목적이다.
+"""
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from storysearcher.db import EvaluationResult, EvaluationRun, session_scope
+from storysearcher.evaluation.queries import EvalQuery
+from storysearcher.search import vector as vs
+
+EmbedFn = Callable[[list[str]], list[list[float]]]
+STRATEGY_BASELINE = "baseline_vector"
+
+
+@dataclass
+class RunOutput:
+    results: dict[str, list[vs.Hit]] = field(default_factory=dict)  # 질의 ID → 순위대로
+    query_tokens: int = 0
+
+
+def git_state() -> tuple[str | None, bool | None]:
+    """(현재 커밋, 커밋하지 않은 변경이 있는가). git을 못 쓰면 (None, None)."""
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True,
+                                    check=True).stdout.strip())
+        return head, dirty
+    except (OSError, subprocess.CalledProcessError):
+        return None, None
+
+
+def run_baseline(session, queries: list[EvalQuery], embed_fn: EmbedFn | None, model: str, dim: int, k: int = 10,
+                 count_tokens: Callable[[str], int] | None = None) -> RunOutput:
+    """질의를 모두 검색한다. 작품 질의는 resolve로 content_id가 채워져 있어야 한다."""
+    out = RunOutput()
+    texts = [q for q in queries if q.kind == "text"]
+    if texts:
+        if embed_fn is None:
+            raise ValueError("자연어 질의가 있으면 embed_fn이 필요하다")
+        vecs = embed_fn([q.text for q in texts])
+        if len(vecs) != len(texts):
+            raise ValueError(f"질의 벡터 {len(vecs)}개 ≠ 질의 {len(texts)}개")
+        qvec = {q.id: v for q, v in zip(texts, vecs)}
+        if count_tokens:
+            out.query_tokens = sum(count_tokens(q.text) for q in texts)
+    for q in queries:
+        if q.kind == "work":
+            if q.content_id is None:
+                raise ValueError(f"{q.id}: content_id가 없다 (resolve 먼저)")
+            out.results[q.id] = vs.search_by_work(session, q.content_id, model, dim, k)
+        else:
+            out.results[q.id] = vs.search_by_vector(session, qvec[q.id], model, dim, k)
+    return out
+
+
+def save_run(output: RunOutput, *, query_set: str, query_set_sha256: str, strategy: str, model: str,
+             params: dict, notes: str | None = None) -> int:
+    """실행 기록과 결과를 한 트랜잭션으로 저장하고 run id를 돌려준다."""
+    commit, dirty = git_state()
+    with session_scope() as s:
+        run = EvaluationRun(query_set=query_set, query_set_sha256=query_set_sha256, strategy=strategy, model=model,
+                            params=params, git_commit=commit, git_dirty=dirty, query_tokens=output.query_tokens,
+                            notes=notes)
+        s.add(run)
+        s.flush()
+        s.add_all(EvaluationResult(run_id=run.id, query_id=qid, rank=h.rank, content_id=h.content_id,
+                                   score=h.similarity)
+                  for qid, hits in output.results.items() for h in hits)
+        return run.id
+
+
+def load_run(session, run_id: int) -> tuple[EvaluationRun, dict[str, list[int]]]:
+    """(실행 기록, 질의 ID → 작품 id 목록(순위대로))."""
+    run = session.get(EvaluationRun, run_id)
+    if run is None:
+        raise LookupError(f"평가 실행 {run_id}이 없다")
+    rows = session.query(EvaluationResult).filter_by(run_id=run_id).order_by(
+        EvaluationResult.query_id, EvaluationResult.rank).all()
+    ranked: dict[str, list[int]] = {}
+    for r in rows:
+        ranked.setdefault(r.query_id, []).append(r.content_id)
+    return run, ranked

@@ -5,6 +5,7 @@ DB에 접속할 수 없으면 건너뛴다.
 """
 import math
 
+import httpx
 import pytest
 from sqlalchemy import delete, select, text
 
@@ -108,6 +109,48 @@ def test_retry_transient_but_not_code_errors():
         raise ConnectionError("down")
     with pytest.raises(emb.EmbedError):
         emb.call_with_retry(always_down, ["a"], attempts=3, sleep=lambda s: None, log=lambda m: None)
+
+
+def _http_error(status, error=None):
+    """httpx의 raise_for_status()가 올리는 것과 같은 예외를 네트워크 없이 만든다."""
+    req = httpx.Request("POST", "https://api.openai.com/v1/embeddings")
+    resp = httpx.Response(status, json={"error": error} if error else None, request=req)
+    return httpx.HTTPStatusError(f"Client error '{status}'", request=req, response=resp)
+
+
+def _raiser(errors):
+    """errors를 차례로 올리고, 다 쓰면 정상 결과를 돌려주는 가짜 embed 함수."""
+    seq = list(errors)
+
+    def fn(texts):
+        if seq:
+            raise seq.pop(0)
+        return [E1 for _ in texts]
+    return fn
+
+
+def test_retry_rules_for_http_errors():
+    quiet = {"log": lambda m: None}
+    # 잔액 부족 429(2026-12-02 실측 본문): 기다려도 안 풀리므로 바로 멈추고 원인을 보여 준다
+    waits = []
+    quota = _http_error(429, {"message": "You have no credits remaining.", "type": "insufficient_quota",
+                              "code": "credit_balance_exhausted"})
+    with pytest.raises(emb.EmbedError, match="잔액·한도 부족.*credit_balance_exhausted"):
+        emb.call_with_retry(_raiser([quota]), ["a"], sleep=waits.append, **quiet)
+    assert waits == []
+
+    # 진짜 요청 과다 429와 5xx는 기다렸다 다시 시도한다
+    waits = []
+    rate = _http_error(429, {"message": "Rate limit reached", "type": "requests", "code": "rate_limit_exceeded"})
+    assert emb.call_with_retry(_raiser([rate, _http_error(503)]), ["a"], sleep=waits.append, **quiet) == [E1]
+    assert waits == [2, 4]
+
+    # 401(키 오류)·400(형식 오류)은 다시 보내도 같으므로 바로 멈춘다
+    for status in (400, 401):
+        waits = []
+        with pytest.raises(emb.EmbedError, match=f"재시도하지 않는다.*HTTP {status}"):
+            emb.call_with_retry(_raiser([_http_error(status, {"message": "bad"})]), ["a"], sleep=waits.append, **quiet)
+        assert waits == []
 
 
 def test_search_order_distance_and_self_exclusion(ids, tok):
