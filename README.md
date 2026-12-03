@@ -84,7 +84,7 @@ uv run pytest                     # 테스트
 |---|---|
 | `README.md` | 문서 목차, 표기 규칙, 일관성 검토 결과 |
 | `PRD.md` | 무엇을·왜·어디까지 만드는가 |
-| `DECISIONS.md` | 확정 결정 D-001~D-041와 근거 (모든 문서의 기준) |
+| `DECISIONS.md` | 확정 결정 D-001~D-042와 근거 (모든 문서의 기준) |
 | `ROADMAP.md` | Phase 0~4 시간 배분, 완료 게이트, 축소 순서 |
 | `ARCHITECTURE.md` | 모듈형 모놀리스 구성, 모듈 책임 |
 | `DATA_PIPELINE.md` | 수집→정규화→적재 흐름, Phase 0 PoC 설계와 통과 기준 |

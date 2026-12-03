@@ -2,6 +2,7 @@
 
 > 상태: **고정 (2026-12-01)**. 50개를 다 채우고 사용자가 "고정"을 선언하면 맨 위 상태를 `고정 (날짜)`으로 바꾼다.
 > 고정한 뒤에는 고치지 않는다. 바꿔야 하면 `queries_v2.md`를 새로 만들고, v1 결과와 직접 비교하지 않는다.
+> **고정 후 수정 1건 (2026-12-03, D-042)**: N13 문장을 "An escape story, but not a TV series" → "An escape story, but no TV shows with multiple seasons"로 바꿨다. N04 "시즌제 빼고"의 해석(시즌 2 이상 드라마만 제외)에 짝 질의의 뜻을 맞추기 위해서다. 점수를 한 번도 계산하기 전에 고쳤고, 이전 문장의 실행(4번)은 Baseline에서 뺀다.
 > 이 파일은 평가 실행 코드가 표를 읽어 들인다. **표의 열 순서와 ID 형식(W01, N01)은 바꾸지 않는다.**
 
 ---
@@ -93,7 +94,7 @@
 | N10 | 한국어 | 청소년이 주인공인 이야기인데 판타지 장르 빼고                              | O   |     |       |
 | N11 | 영어  | Works featuring a doppelgänger theme                   |     | N01 |       |
 | N12 | 영어  | A story about the chaos that unfolds due to a disaster |     | N02 |       |
-| N13 | 영어  | An escape story, but not a TV series                   | O   | N04 | 형식 제외 |
+| N13 | 영어  | An escape story, but no TV shows with multiple seasons | O   | N04 | 형식 제외 |
 | N14 | 영어  | A story that addresses social injustices               |     | N05 |       |
 | N15 | 영어  | A work set in a dystopian world of the near future     |     |     |       |
 | N16 | 영어  | A story about a murder taking place at a school        |     |     |       |
