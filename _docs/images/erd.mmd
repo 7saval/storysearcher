@@ -1,0 +1,109 @@
+---
+config:
+  layout: elk
+  htmlLabels: false
+  theme: base
+  fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
+  themeVariables:
+    fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
+    fontSize: 14px
+    lineColor: "#5b6470"
+    primaryBorderColor: "#5b6470"
+  elk:
+    nodePlacementStrategy: NETWORK_SIMPLEX
+---
+erDiagram
+    direction LR
+    contents ||--o{ content_sources : "원본 출처"
+    contents ||--o{ content_embeddings : "벡터"
+    content_sources |o--o{ content_embeddings : "입력 출처(선택)"
+    evaluation_runs ||--o{ evaluation_results : "검색 결과"
+    contents ||--o{ evaluation_results : "검색된 작품"
+
+    contents {
+        bigint id PK
+        varchar type "movie / series / book"
+        varchar wikidata_qid UK "중복 제거 기준 키"
+        text title
+        text title_ko
+        text enwiki_title
+        int year
+        varchar_array countries
+        int sitelinks "언어판 수(인기도)"
+        jsonb external_ids
+        varchar status "discovered ~ eligible / excluded"
+        text exclusion_reason
+        bool in_corpus "최종 2,000편"
+        jsonb signals "선정 신호(IMDb·조회수 등)"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    content_sources {
+        bigint id PK
+        bigint content_id FK
+        varchar source_name "UK(content_id, source_name, kind)"
+        varchar kind "줄거리 / 회차 요약 등"
+        text source_url
+        varchar license_tag
+        varchar language
+        jsonb raw_payload "외부 응답 원본"
+        text_array section_names
+        text text "정제된 줄거리"
+        varchar text_hash
+        int word_count
+        timestamptz fetched_at
+        timestamptz expires_at
+    }
+    content_embeddings {
+        bigint id PK
+        bigint content_id FK
+        bigint source_id FK "NULL 가능"
+        varchar target_kind "UK(content_id, target_kind, chunk_index, model)"
+        int chunk_index
+        varchar model "text-embedding-3-small"
+        int dim "1536"
+        vector embedding "pgvector"
+        varchar input_hash
+        int input_tokens
+        bool truncated
+        timestamptz created_at
+    }
+    evaluation_runs {
+        bigint id PK "실행 번호(--run)"
+        varchar query_set "queries_v1"
+        varchar query_set_sha256
+        varchar strategy "baseline_vector 등"
+        varchar model
+        jsonb params "k, dim, 번역 기록"
+        varchar git_commit
+        bool git_dirty
+        int query_tokens
+        jsonb metrics "eval-score 점수"
+        text notes
+        timestamptz created_at
+    }
+    evaluation_results {
+        bigint id PK
+        bigint run_id FK "UK(run_id, query_id, rank)"
+        varchar query_id "W01 ~ N20"
+        int rank "1 ~ k"
+        bigint content_id FK
+        float score "코사인 유사도"
+    }
+    ingestion_jobs {
+        bigint id PK
+        varchar job_type "discover, collect 등"
+        jsonb params
+        varchar status
+        jsonb counts
+        text error
+        timestamptz started_at
+        timestamptz finished_at
+    }
+
+    classDef work fill:#e8f1fb,stroke:#3b6ea8,stroke-width:2px
+    classDef eval fill:#fdf1e3,stroke:#b8742a,stroke-width:2px
+    classDef job fill:#f1f1f1,stroke:#8a8a8a,stroke-width:2px
+    class contents,content_sources,content_embeddings work
+    class evaluation_runs,evaluation_results eval
+    class ingestion_jobs job

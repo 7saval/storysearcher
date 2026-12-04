@@ -37,9 +37,9 @@ storysearcher/
 | `storysearcher/embedding/` | Phase 2 임베딩: `inputs.py`(입력 텍스트 선택·토큰 한도, D-036), `api.py`·`similarity.py`(**사용자 직접 작성**, LEARNING_PLAN §1) |
 | `storysearcher/pipeline/embed.py` | Phase 2 `embed`: 묶음 요청·재시도·결과 검증·저장·이어서 하기·비용 집계. 임베딩 함수는 부품으로 받는다 |
 | `storysearcher/search/vector.py` | Phase 2 Baseline 벡터 검색(pgvector 코사인 거리), 작품 기반 검색, 직접 구현 코사인과의 일치 확인 |
-| `storysearcher/evaluation/` | Phase 2 평가: `queries.py`(질의셋 로더, 유형+제목으로 작품 특정), `runner.py`(실행·저장, D-040), `labels.py`(라벨링 CSV 풀링·읽기, D-039), `audit.py`(자동 점검 ⑨: 인기도·국가·각색·유형 쏠림), `metrics.py`(nDCG·RR·Recall)·`scoring.py`(`score_run`, 평가 러너 핵심) **사용자 직접 작성** |
+| `storysearcher/evaluation/` | Phase 2 평가: `queries.py`(질의셋 로더, 유형+제목으로 작품 특정), `runner.py`(실행·저장, D-040), `labels.py`(라벨링 CSV 풀링·읽기, D-039), `audit.py`(자동 점검 ⑨: 인기도·국가·각색·유형 쏠림), `metrics.py`(nDCG·RR·Recall)·`scoring.py`(`score_run`, 평가 러너 핵심) **사용자 직접 작성**, `translate.py`(Q-207 실험 A: 한국어 질의 LLM 번역) |
 | `tests/` | pytest. `uv run pytest`. 사용자 작성 함수의 테스트는 구현 전 실패가 정상, 실제 API 테스트는 `STORYSEARCHER_LIVE=1`일 때만 |
-| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`, `stats`, `corpus-export`, `embed-plan`, `embed`, `search`, `eval-run`, `eval-pool`, `eval-audit`, `eval-score` |
+| `storysearcher/cli.py` | 배치 CLI: `db-check`, `discover`, `collect`, `exclude`, `normalize`, `enrich`, `select`, `stats`, `corpus-export`, `embed-plan`, `embed`, `search`, `eval-run`, `eval-translate`, `eval-pool`, `eval-audit`, `eval-score` |
 | `data/` | 외부 응답 원본 캐시 (git 제외) |
 
 ### Phase 1 처리 단계
@@ -76,6 +76,19 @@ uv run storysearcher eval-audit --run 1      # ⑨ 자동 점검 보고서 → _
 uv run storysearcher eval-score --run 1      # 라벨링 후: 지표(각색 포함/제외, D-039) → evaluation_runs.metrics
 uv run pytest                     # 테스트
 ```
+
+### DB 구조 (ERD)
+PostgreSQL 17 관계형 DB에 pgvector(`vector` 자료형)와 JSONB를 더해 쓴다. 표끼리는 외래 키(FK)로 연결한다.
+스키마 기준: 2026-12-04 로컬 DB(`information_schema`)에서 확인, 마이그레이션은 `migrations/`.
+
+![DB ERD](_docs/images/erd.svg)
+
+그림 원본은 `_docs/images/erd.mmd`(Mermaid, ELK 직각 배치)이다. 스키마가 바뀌면 원본을 고치고 다시 그린다:
+`npx -y @mermaid-js/mermaid-cli@12.2.0 -i _docs/images/erd.mmd -o _docs/images/erd.svg -b white`
+
+- `ingestion_jobs`는 배치 작업 기록이라 다른 표와 FK로 연결하지 않는다.
+- 작품을 지우면(FK `ON DELETE CASCADE`) 그 작품의 출처·벡터·검색 결과도 함께 지워진다. 실제로는 작품을 지우지 않고 `status`로 제외 표시한다(D-030, D-038).
+- 라벨(사람이 매긴 점수)은 DB가 아니라 `_docs/eval/labels_v1.csv`에 있다(D-039).
 
 ## `_docs/` — 기획·설계 문서
 문서의 기준은 `DECISIONS.md`이며, 변경은 새 결정 ID로 추가한다. 읽는 순서는 `_docs/README.md`에 있다.
