@@ -285,14 +285,19 @@ def eval_run_cmd(
     k: int = typer.Option(10, help="질의당 결과 수 (D-037: 10)"),
     price_per_m: float = typer.Option(0.02, help="100만 토큰당 가격(USD, D-012 확인 단가)"),
     notes: str = typer.Option("", help="실행 메모(예: Baseline 1차)"),
+    translations: str = typer.Option("", "--translations",
+                                     help="Q-207 실험 A: 한국어 질의를 이 번역 파일(eval-translate)의 영어 문장으로 바꿔 실행"),
     yes: bool = typer.Option(False, "--yes", help="실제로 실행한다(자연어 질의 임베딩 API 1회). 생략하면 계획만"),
 ) -> None:
     """⑧ Baseline 평가 실행: 질의셋 50개를 검색해 evaluation_runs/results에 저장한다 (D-023, D-040)."""
+    from pathlib import Path
+
     from storysearcher.db import session_scope
     from storysearcher.embedding.api import DIMENSIONS, embed_texts
     from storysearcher.embedding.inputs import openai_tokenizer
     from storysearcher.evaluation import queries as Q
     from storysearcher.evaluation import runner
+    from storysearcher.evaluation import translate as TR
     from storysearcher.pipeline import embed as emb
 
     if model not in DIMENSIONS:
@@ -301,6 +306,18 @@ def eval_run_cmd(
     sha = Q.file_sha256()
     with session_scope() as s:
         qs = Q.resolve(s, qs)
+    strategy, params = runner.STRATEGY_BASELINE, {"k": k, "dim": DIMENSIONS[model]}
+    if translations:
+        record = TR.load(Path(translations))
+        if record.get("query_set_sha256") != sha:
+            typer.echo("주의: 번역 파일을 만든 뒤 질의셋 파일이 바뀌었다(sha256 불일치). 원문 대조로 다시 확인한다")
+        qs = TR.apply(qs, record)  # 원문이 다르거나 빠진 질의가 있으면 여기서 멈춘다
+        strategy = runner.STRATEGY_TRANSLATED
+        params["translation"] = {"file": translations, **{key: record[key] for key in
+                                 ("model", "prompt_version", "prompt_sha256", "created_at", "items")}}
+        typer.echo(f"번역 적용: 한국어 질의 {len(record['items'])}개 → 영어 ({record['model']}, {record['prompt_version']})")
+        for qid, it in record["items"].items():
+            typer.echo(f"  {qid}: {it['source']}  →  {it['en']}")
     tok = openai_tokenizer(model)
     texts = [q for q in qs if q.kind == "text"]
     tokens = sum(len(tok.encode(q.text)) for q in texts)
@@ -315,12 +332,46 @@ def eval_run_cmd(
         out = runner.run_baseline(s, qs, embed_fn, model, DIMENSIONS[model], k,
                                   count_tokens=lambda t: len(tok.encode(t)))
     run_id = runner.save_run(out, query_set=Q.DEFAULT_PATH.stem, query_set_sha256=sha,
-                             strategy=runner.STRATEGY_BASELINE, model=model,
-                             params={"k": k, "dim": DIMENSIONS[model]}, notes=notes or None)
+                             strategy=strategy, model=model, params=params, notes=notes or None)
     commit, dirty = runner.git_state()
     typer.echo(f"평가 실행 {run_id} 저장: 질의 {len(out.results)}개 × 상위 {k}개 | 질의 토큰 {out.query_tokens:,} | "
                f"커밋 {commit[:7] if commit else '?'}{' (미커밋 변경 있음)' if dirty else ''}")
     typer.echo(f"다음: uv run storysearcher eval-pool --run {run_id}  /  eval-audit --run {run_id}")
+
+
+@app.command("eval-translate")
+def eval_translate_cmd(
+    model: str = typer.Option("claude-haiku-5-5", help="번역 LLM (D-018 기본: Claude Haiku 5.5)"),
+    out: str = typer.Option("_docs/eval/translations/ko_en_v1.json", help="번역 파일 경로"),
+    force: bool = typer.Option(False, "--force", help="이미 있는 번역 파일을 덮어쓴다"),
+    yes: bool = typer.Option(False, "--yes", help="실제로 번역한다(LLM API, 질의당 요청 1번). 생략하면 계획만"),
+) -> None:
+    """Q-207 실험 A ①: 한국어 자연어 질의를 영어로 번역해 파일로 저장한다. 사람이 확인한 뒤 eval-run --translations에 쓴다."""
+    from pathlib import Path
+
+    from storysearcher.evaluation import queries as Q
+    from storysearcher.evaluation import translate as TR
+
+    path = Path(out)
+    qs = Q.load()
+    todo = TR.targets(qs)
+    typer.echo(f"번역 대상: {TR.SOURCE_LANG} 자연어 질의 {len(todo)}개 → LLM 요청 {len(todo)}번 | 모델 {model} | "
+               f"프롬프트 {TR.PROMPT_VERSION} (sha256 {TR.prompt_sha256()[:12]}…) | 저장 {path}")
+    typer.echo("예상 비용: 질의당 입력 약 150토큰 + 출력(사고 포함) 수백 토큰. Haiku 5.5 단가(D-012)로 전체 1센트 미만")
+    for q in todo:
+        typer.echo(f"  {q.id}: {q.text}")
+    if path.exists() and not force:
+        typer.echo(f"{path}이 이미 있다. 다시 번역하려면 --force (사람이 고친 내용이 있으면 사라진다)")
+        raise typer.Exit(1)
+    if not yes:
+        typer.echo("계획만 출력했다. 실제로 번역하려면 --yes를 붙인다.")
+        return
+    items = TR.translate_queries(qs, TR.claude_translator(model))
+    TR.save(TR.build_record(items, model, Q.file_sha256()), path)
+    for qid, it in items.items():
+        typer.echo(f"  {qid}: {it['source']}  →  {it['en']}")
+    typer.echo(f"저장: {path}. 번역문을 읽고 뜻이 다르면 파일의 \"en\"을 고친 뒤(고친 사실을 기록) 실행한다:")
+    typer.echo(f"  uv run storysearcher eval-run --translations {path} --notes \"Q-207 실험 A\"")
 
 
 @app.command("eval-pool")

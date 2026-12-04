@@ -1,0 +1,50 @@
+{
+  "model": "claude-haiku-5-5",
+  "prompt_version": "ko-en-v1",
+  "prompt_sha256": "4471ecd29f74a6f2d1c474a0ea94c48168c0b7eec504f624fb8f1b2c900aa94b",
+  "system_prompt": "You translate search queries for a story search engine that finds movies, TV series and novels by plot and theme. Translate the Korean query into natural English that a native speaker would type as a search query. Keep the meaning exactly: keep every condition, including exclusions. Do not add genres, titles, or explanations that are not in the query. Reply with the English query only, on one line, without quotes.",
+  "query_set_sha256": "48802a731fe79492f064ae147de0acd0ff80742a42bb436dbcec2ca69784eff9",
+  "created_at": "2026-12-04T07:56:17+00:00",
+  "items": {
+    "N01": {
+      "source": "도플갱어 소재의 작품",
+      "en": "doppelganger stories"
+    },
+    "N02": {
+      "source": "재난으로 인해 소동이 벌어지는 이야기",
+      "en": "stories about chaos caused by a disaster"
+    },
+    "N03": {
+      "source": "여러 인물들이 주인공으로 나오는 떼주물",
+      "en": "ensemble cast story with multiple main characters"
+    },
+    "N04": {
+      "source": "탈출하는 이야기 인데 시즌제 빼고",
+      "en": "escape story, but not a series"
+    },
+    "N05": {
+      "source": "사회 부조리를 다룬 이야기",
+      "en": "stories about social injustice and absurdity"
+    },
+    "N06": {
+      "source": "사람이 많이 죽는 이야기인데 의학물 빼고",
+      "en": "a story with a lot of deaths, but not medical dramas"
+    },
+    "N07": {
+      "source": "괴물이 나오는 작품",
+      "en": "works with monsters"
+    },
+    "N08": {
+      "source": "한 남자가 사랑하는 여자를 만나기 위해 매일 파티를 여는 이야기",
+      "en": "A man throws a party every day to meet the woman he loves"
+    },
+    "N09": {
+      "source": "기억상실증에 걸린 사람이 사건을 기억하기 위해 몸에 타투를 새기는 이야기",
+      "en": "A person with amnesia who gets tattoos on their body to remember a case"
+    },
+    "N10": {
+      "source": "청소년이 주인공인 이야기인데 판타지 장르 빼고",
+      "en": "coming-of-age stories with teen protagonists, excluding fantasy"
+    }
+  }
+}

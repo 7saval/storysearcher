@@ -5,6 +5,7 @@ description = "AI 기반 서사 검색 엔진 (Phase 1: 수집·정규화·적�
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14",
+    "anthropic>=2.17.0",
     "httpx>=0.28",
     "pgvector>=0.3",
     "psycopg[binary]>=3.2",

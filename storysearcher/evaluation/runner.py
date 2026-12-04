@@ -19,6 +19,8 @@ from storysearcher.search import vector as vs
 
 EmbedFn = Callable[[list[str]], list[list[float]]]
 STRATEGY_BASELINE = "baseline_vector"
+# Q-207 실험 A: 검색은 Baseline과 같고, 한국어 자연어 질의 문장만 영어 번역문으로 바꾼다(evaluation/translate.py)
+STRATEGY_TRANSLATED = "baseline_vector+translate_ko_en"
 
 
 @dataclass

@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Phase 2 임베딩 API 키 (루트 .env의 OPENAI_API_KEY). 값은 코드·로그에 출력하지 않는다
     openai_api_key: str = ""
 
+    # Phase 2 질의 번역 실험(Q-207 실험 A) LLM 키 (루트 .env의 ANTHROPIC_API_KEY). 값은 코드·로그에 출력하지 않는다
+    anthropic_api_key: str = ""
+
     @property
     def user_agent(self) -> str:
         if not self.wiki_contact:
