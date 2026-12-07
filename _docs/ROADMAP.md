@@ -7,7 +7,7 @@
 |---|---|---|---|
 | 0 | 데이터 PoC 100편 | 12h | 줄거리 확보율 기준 통과(영화·드라마, 영문 소설 각 70% 이상) |
 | 1 | Python 수집·정규화·PostgreSQL 적재, 코퍼스 확정 | 20h | 코퍼스 적재, 소스·라이선스 태그 완료 |
-| 2 | 임베딩·pgvector·검색 API·평가셋 라벨링(약 12h)·Baseline·chunking 실험·로컬 임베딩 비교 | 35h | Baseline 지표 기록 |
+| 2 | 임베딩·pgvector·검색 API·평가셋 라벨링(약 12h)·Baseline·chunking 실험·로컬 임베딩 비교 | 35h → 약 45h(D-044, 12-07 연장, 추정) | Baseline 지표 기록 |
 | 3 | 특징 추출·Query Analyzer·Hybrid/RRF·Cross-encoder Reranking | 30h | 각 기법의 상대 개선 판정 |
 | 4 | RAG 설명·스포일러 누출률·생성 평가 | 18h | Faithfulness·누출률 측정 완료 |
 | 합계 | | 115h | 예비 5h |
