@@ -42,8 +42,9 @@ def _dim(dim: int) -> int:
     return dim
 
 
-def search_by_vector(session, query_vec: Sequence[float], model: str, dim: int, k: int = 10,
-                     types: Sequence[str] | None = None, exclude_ids: Sequence[int] = ()) -> list[Hit]:
+def build_search_sql(query_vec: Sequence[float], model: str, dim: int, k: int = 10,
+                     types: Sequence[str] | None = None, exclude_ids: Sequence[int] = ()) -> tuple[str, dict]:
+    """search_by_vector가 실행하는 SQL과 매개변수. 인덱스 측정(bench-index)이 같은 SQL의 실행 계획을 보려고 쓴다."""
     if len(query_vec) != dim:
         raise ValueError(f"질의 벡터 차원 {len(query_vec)} ≠ {dim}")
     d = _dim(dim)
@@ -65,6 +66,12 @@ def search_by_vector(session, query_vec: Sequence[float], model: str, dim: int, 
         WHERE {' AND '.join(where)}
         ORDER BY ce.embedding::vector({d}) <=> CAST(:q AS vector({d})), ce.content_id
         LIMIT :k"""
+    return sql, params
+
+
+def search_by_vector(session, query_vec: Sequence[float], model: str, dim: int, k: int = 10,
+                     types: Sequence[str] | None = None, exclude_ids: Sequence[int] = ()) -> list[Hit]:
+    sql, params = build_search_sql(query_vec, model, dim, k, types, exclude_ids)
     rows = session.execute(text(sql), params).all()
     return [Hit(i + 1, r.content_id, r.type, r.title, r.title_ko, float(r.distance)) for i, r in enumerate(rows)]
 

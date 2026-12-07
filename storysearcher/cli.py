@@ -465,6 +465,63 @@ def eval_score_cmd(
     typer.echo("방식 비교·채택 판단은 '제외' 버전으로 한다 (D-039)")
 
 
+@app.command("bench-index")
+def bench_index_cmd(
+    model: str = typer.Option("text-embedding-3-small", help="임베딩 모델"),
+    n: int = typer.Option(200, help="질의 수(저장된 작품 벡터에서 무작위)"),
+    seed: int = typer.Option(42, help="질의 표본 시드"),
+    k: int = typer.Option(10, help="결과 수"),
+    out: str = typer.Option("_docs/eval/runs/index_benchmark.md", help="보고서 경로"),
+) -> None:
+    """pgvector 인덱스 on/off 측정: 인덱스 없음(정확) vs HNSW(ef_search별) 시간·재현율. 측정용 인덱스는 끝나면 지운다."""
+    import json
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    from storysearcher.config import ROOT
+    from storysearcher.db import session_scope
+    from storysearcher.embedding.api import DIMENSIONS
+    from storysearcher.evaluation.runner import git_state
+    from storysearcher.search.index_bench import run_benchmark
+
+    commit, dirty = git_state()
+    with session_scope() as s:
+        r = run_benchmark(s, model, DIMENSIONS[model], k=k, n_queries=n, seed=seed)
+    r["git_commit"], r["git_dirty"] = commit, dirty
+    r["measured_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    cols = ["조건", "SQL", "ef_search", "시간 중앙값 ms", "시간 p95 ms", "DB 실행 중앙값 ms",
+            "재현율@k 평균", "재현율 1 미만 질의", "결과 수 평균", "인덱스 사용"]
+    lines = [
+        "# pgvector 인덱스 on/off 측정",
+        "",
+        f"> `storysearcher bench-index` 자동 생성. {r['measured_at']}, 커밋 `{(commit or '?')[:7]}`"
+        + (" (미커밋 변경 있음)" if dirty else ""),
+        "",
+        f"- 모델 `{model}` ({r['dim']}차원), 코퍼스 벡터 {r['corpus_vectors']}개, pgvector {r['pgvector']}",
+        f"- 질의: 저장된 작품 벡터 {n}개(시드 {seed}), 작품 기반 검색(자기 자신 제외), k={k}",
+        f"- HNSW: m={r['hnsw']['m']}, ef_construction={r['hnsw']['ef_construction']}. "
+        f"만드는 시간 {r['build'].get('만드는 시간 s')}s, 인덱스 크기 {r['build'].get('크기')} "
+        f"(표 전체 {r['build'].get('표 크기(참고)')})",
+        "- 시간: '시간'은 파이썬에서 잰 질의당 왕복 시간, 'DB 실행'은 EXPLAIN ANALYZE의 실행 시간",
+        "- 재현율@k: '인덱스 없음 + 지금 SQL'의 상위 k편(정답) 중 찾은 비율",
+        "- SQL: current = 지금 검색 SQL(거리, 작품 id 순 정렬), distance_only = 거리로만 정렬",
+        f"- 측정용 인덱스 삭제: {'확인' if r['index_dropped'] else '⚠️ 실패'}",
+        "",
+        "| " + " | ".join(cols) + " |",
+        "|" + "---|" * len(cols),
+    ]
+    for row in r["results"]:
+        lines.append("| " + " | ".join(str(row[c]) for c in cols) + " |")
+    lines += ["", "## 실행 계획 (조건별 첫 질의)", ""]
+    for row in r["results"]:
+        lines.append(f"- {row['조건']} / {row['SQL']} / ef_search={row['ef_search']}: `{row['계획']}`")
+    path = ROOT / out
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    typer.echo(json.dumps(r, ensure_ascii=False, indent=1))
+    typer.echo(f"보고서 저장: {Path(out)}")
+
+
 @app.callback()
 def main() -> None:
     """Typer가 단일 명령도 하위 명령으로 다루도록 하는 콜백."""
