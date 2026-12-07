@@ -4,3 +4,4 @@ __pycache__/
 poc/data/wiki_raw/
 poc/data/namu_raw/
 data/
+_docs/eval/scoring/

@@ -485,6 +485,49 @@ def eval_score_cmd(
     typer.echo("방식 비교·채택 판단은 '제외' 버전으로 한다 (D-039)")
 
 
+@app.command("label-xlsx-export")
+def label_xlsx_export_cmd(
+    prefix: str = typer.Option("", help="질의 ID 앞부분으로 거르기 (예: W, N, N0)"),
+    all_rows: bool = typer.Option(False, "--all", help="이미 채점된 행도 넣는다(기본: 점수 빈칸만)"),
+    csv_path: str = typer.Option("_docs/eval/labels_v1.csv", "--csv", help="원본 라벨링 CSV"),
+    out: str = typer.Option("", help="xlsx 경로(기본: _docs/eval/scoring/labels_v1_<prefix>.xlsx)"),
+) -> None:
+    """D-046: 채점할 행을 엑셀(.xlsx) 사본으로 만든다. 엑셀 기본 형식으로 저장하면 된다(CSV 인코딩 문제 없음)."""
+    from pathlib import Path
+
+    from storysearcher.evaluation.label_xlsx import export_xlsx
+
+    path = Path(out or f"_docs/eval/scoring/labels_v1_{prefix or 'all'}.xlsx")
+    if path.exists():
+        typer.echo(f"{path}이 이미 있다. 채점 중인 파일일 수 있어 덮어쓰지 않는다(지우거나 --out으로 다른 이름)")
+        raise typer.Exit(1)
+    n = export_xlsx(Path(csv_path), path, prefix, only_blank=not all_rows)
+    typer.echo(f"{path}: {n}행. 엑셀에서 점수·각색·메모만 채우고 '엑셀 통합 문서(.xlsx)'로 저장한다. "
+               f"끝나면 엑셀을 닫고 label-xlsx-import --xlsx {path}")
+
+
+@app.command("label-xlsx-import")
+def label_xlsx_import_cmd(
+    xlsx: str = typer.Option(..., "--xlsx", help="채점한 xlsx 경로"),
+    csv_path: str = typer.Option("_docs/eval/labels_v1.csv", "--csv", help="원본 라벨링 CSV"),
+    overwrite: bool = typer.Option(False, "--overwrite", help="이미 값이 있는 칸을 xlsx 값으로 바꾸는 것을 허용"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="CSV를 쓰지 않고 무엇이 바뀔지만 보여 준다"),
+) -> None:
+    """D-046: 채점한 xlsx의 점수·각색·메모를 원본 CSV에 넣는다. 다른 칸은 무시하고, 잘못된 값이 있으면 쓰지 않는다."""
+    from pathlib import Path
+
+    from storysearcher.evaluation.label_xlsx import import_xlsx
+
+    try:
+        rep = import_xlsx(Path(xlsx), Path(csv_path), overwrite=overwrite, dry_run=dry_run)
+    except (ValueError, PermissionError) as e:
+        typer.echo(str(e))
+        raise typer.Exit(1)
+    typer.echo(f"xlsx {rep.rows}행 | 새로 채운 칸: 점수 {rep.filled['점수']}, 각색 {rep.filled['각색']}, "
+               f"메모 {rep.filled['메모']} | 바꾼 칸 {len(rep.changed)} | 아직 점수 빈칸 {rep.still_blank} | "
+               + ("CSV 저장함" if rep.written else ("미리보기(저장 안 함)" if dry_run else "바뀐 것 없음")))
+
+
 @app.command("bench-index")
 def bench_index_cmd(
     model: str = typer.Option("text-embedding-3-small", help="임베딩 모델"),
