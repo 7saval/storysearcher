@@ -193,14 +193,20 @@ def embed_cmd(
     """Phase 2: 코퍼스 입력 텍스트를 임베딩해 저장한다. 같은 입력이 이미 저장된 작품은 건너뛴다(이어서 하기)."""
     import json
 
-    from storysearcher.embedding.api import DIMENSIONS, embed_texts
+    from storysearcher.embedding import registry
     from storysearcher.embedding.inputs import openai_tokenizer
     from storysearcher.pipeline import embed as emb
     from storysearcher.pipeline.jobs import track_job
 
-    if model not in DIMENSIONS:
-        raise typer.BadParameter(f"차원을 모르는 모델: {model} (embedding/api.py의 DIMENSIONS)")
-    p = emb.plan(model, openai_tokenizer(model), limit=limit or None)
+    try:
+        dim = registry.dimension(model)
+    except KeyError as e:
+        raise typer.BadParameter(str(e))
+    local = registry.is_local(model)
+    if local:
+        price_per_m = 0.0  # 로컬 GPU, 외부 비용 없음
+    # 입력 텍스트는 모델과 상관없이 OpenAI 토크나이저 기준으로 고른다(D-036, 모델 비교 통제)
+    p = emb.plan(model, openai_tokenizer(), limit=limit or None)
     typer.echo(f"코퍼스 입력 {len(p.inputs)}편 | 이번 처리 {len(p.todo)}편 | 토큰 {p.tokens:,} | "
                f"예상 비용 ${p.tokens / 1e6 * price_per_m:.4f} | 모델 {model}")
     if not p.todo:
@@ -209,11 +215,17 @@ def embed_cmd(
     if not yes:
         typer.echo("계획만 출력했다. 실제로 API를 호출하려면 --yes를 붙인다.")
         return
-    params = {"model": model, "limit": limit, "batch_size": batch_size}
+    params = {"model": model, "limit": limit, "batch_size": batch_size, "local": local}
+    if local:
+        from storysearcher.embedding.local import over_limit
+
+        n_over = over_limit([i.text for i in p.todo], model)
+        params["over_model_limit"] = n_over
+        typer.echo(f"로컬 모델 자기 토크나이저 기준 입력 한도 초과(뒤가 잘림): {n_over}편")
     try:
         with track_job("embed", params) as counts:
-            counts.update(emb.run(lambda texts: embed_texts(texts, model), model, DIMENSIONS[model], p.todo,
-                                  batch_size=batch_size, price_per_m=price_per_m, log=typer.echo))
+            counts.update(emb.run(registry.embed_fn(model), model, dim, p.todo, batch_size=batch_size,
+                                  min_interval=0.0 if local else 0.5, price_per_m=price_per_m, log=typer.echo))
     except NotImplementedError:
         typer.echo("embed_texts가 아직 구현되지 않았다 (storysearcher/embedding/api.py, 사용자 직접 작성)")
         raise typer.Exit(1)
@@ -233,12 +245,15 @@ def search_cmd(
     from sqlalchemy import select
 
     from storysearcher.db import Content, session_scope
-    from storysearcher.embedding.api import DIMENSIONS
+    from storysearcher.embedding import registry
     from storysearcher.search import vector as vs
 
     if bool(query) == bool(work):
         raise typer.BadParameter("질의 문장 또는 --work 중 하나만 준다")
-    dim = DIMENSIONS[model]
+    try:
+        dim = registry.dimension(model)
+    except KeyError as e:
+        raise typer.BadParameter(str(e))
     with session_scope() as s:
         if work:
             q = select(Content.id, Content.title).where(Content.in_corpus)
@@ -254,10 +269,8 @@ def search_cmd(
                 raise typer.Exit(1)
             hits = vs.search_by_work(s, cid, model, dim, k, type_ or None)
         else:
-            from storysearcher.embedding.api import embed_texts
-
             try:
-                [qvec] = embed_texts([query], model)
+                [qvec] = registry.embed_fn(model)([query])
             except NotImplementedError:
                 typer.echo("embed_texts가 아직 구현되지 않았다 (storysearcher/embedding/api.py, 사용자 직접 작성)")
                 raise typer.Exit(1)
@@ -293,20 +306,25 @@ def eval_run_cmd(
     from pathlib import Path
 
     from storysearcher.db import session_scope
-    from storysearcher.embedding.api import DIMENSIONS, embed_texts
+    from storysearcher.embedding import registry
     from storysearcher.embedding.inputs import openai_tokenizer
     from storysearcher.evaluation import queries as Q
     from storysearcher.evaluation import runner
     from storysearcher.evaluation import translate as TR
     from storysearcher.pipeline import embed as emb
 
-    if model not in DIMENSIONS:
-        raise typer.BadParameter(f"차원을 모르는 모델: {model}")
+    try:
+        dim = registry.dimension(model)
+    except KeyError as e:
+        raise typer.BadParameter(str(e))
+    local = registry.is_local(model)
+    if local:
+        price_per_m = 0.0  # 로컬 GPU, 외부 비용 없음
     qs = Q.load()
     sha = Q.file_sha256()
     with session_scope() as s:
         qs = Q.resolve(s, qs)
-    strategy, params = runner.STRATEGY_BASELINE, {"k": k, "dim": DIMENSIONS[model]}
+    strategy, params = runner.STRATEGY_BASELINE, {"k": k, "dim": dim, "local": local}
     if translations:
         record = TR.load(Path(translations))
         if record.get("query_set_sha256") != sha:
@@ -318,19 +336,21 @@ def eval_run_cmd(
         typer.echo(f"번역 적용: 한국어 질의 {len(record['items'])}개 → 영어 ({record['model']}, {record['prompt_version']})")
         for qid, it in record["items"].items():
             typer.echo(f"  {qid}: {it['source']}  →  {it['en']}")
-    tok = openai_tokenizer(model)
+    tok = openai_tokenizer()
     texts = [q for q in qs if q.kind == "text"]
     tokens = sum(len(tok.encode(q.text)) for q in texts)
+    where = "로컬 GPU(외부 요청 없음)" if local else "API 요청 1번"
     typer.echo(f"질의셋 {Q.DEFAULT_PATH} (sha256 {sha[:12]}…) | 작품 질의 {len(qs) - len(texts)}개(API 없음) | "
-               f"자연어 질의 {len(texts)}개 → API 요청 1번, 토큰 {tokens:,}, 예상 비용 ${tokens / 1e6 * price_per_m:.6f} | "
+               f"자연어 질의 {len(texts)}개 → {where}, 토큰 {tokens:,}, 예상 비용 ${tokens / 1e6 * price_per_m:.6f} | "
                f"모델 {model} | k={k}")
     if not yes:
         typer.echo("계획만 출력했다. 실제로 실행하려면 --yes를 붙인다.")
         return
-    embed_fn = (lambda batch: emb.call_with_retry(lambda t: embed_texts(t, model), batch, log=typer.echo))
+    fn = registry.embed_fn(model)
+    embed_fn = fn if local else (lambda batch: emb.call_with_retry(fn, batch, log=typer.echo))
     with session_scope() as s:
-        out = runner.run_baseline(s, qs, embed_fn, model, DIMENSIONS[model], k,
-                                  count_tokens=lambda t: len(tok.encode(t)))
+        out = runner.run_baseline(s, qs, embed_fn, model, dim, k,
+                                  count_tokens=None if local else (lambda t: len(tok.encode(t))))
     run_id = runner.save_run(out, query_set=Q.DEFAULT_PATH.stem, query_set_sha256=sha,
                              strategy=strategy, model=model, params=params, notes=notes or None)
     commit, dirty = runner.git_state()
@@ -480,13 +500,13 @@ def bench_index_cmd(
 
     from storysearcher.config import ROOT
     from storysearcher.db import session_scope
-    from storysearcher.embedding.api import DIMENSIONS
+    from storysearcher.embedding import registry
     from storysearcher.evaluation.runner import git_state
     from storysearcher.search.index_bench import run_benchmark
 
     commit, dirty = git_state()
     with session_scope() as s:
-        r = run_benchmark(s, model, DIMENSIONS[model], k=k, n_queries=n, seed=seed)
+        r = run_benchmark(s, model, registry.dimension(model), k=k, n_queries=n, seed=seed)
     r["git_commit"], r["git_dirty"] = commit, dirty
     r["measured_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     cols = ["조건", "SQL", "ef_search", "시간 중앙값 ms", "시간 p95 ms", "DB 실행 중앙값 ms",
