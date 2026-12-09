@@ -6,7 +6,7 @@
 ## 1. 구현 분류
 | 분류 | 항목 |
 |---|---|
-| **직접 작성** | 임베딩 API 호출, 코사인 유사도 공식을 코드로 구현(pgvector 결과와 일치 확인), nDCG/MRR/Recall 공식을 코드로 구현하고 단위 테스트로 검증, RRF, 검색 결과 병합, RAG 프롬프트 구성, 근거 문장 검증, 평가 러너(핵심 집계 `evaluation/scoring.py`의 `score_run`. 실행·저장·CSV 배관은 Claude 작성, D-040) |
+| **직접 작성** | 임베딩 API 호출, 코사인 유사도 공식을 코드로 구현(pgvector 결과와 일치 확인), 조각 위치 계산(`embedding/chunking.py`의 `split_into_chunks`, D-049), nDCG/MRR/Recall 공식을 코드로 구현하고 단위 테스트로 검증, RRF, 검색 결과 병합, RAG 프롬프트 구성, 근거 문장 검증, 평가 러너(핵심 집계 `evaluation/scoring.py`의 `score_run`. 실행·저장·CSV 배관은 Claude 작성, D-040) |
 | **AI 작성 + 설명 가능** | Hybrid Search SQL, pgvector 인덱스 설정, Cross-encoder 적용, LLM Gateway(캐싱·로깅) |
 | **AI 보조** | FastAPI 라우터, Alembic 마이그레이션, 파서, Docker Compose, 단순 CLI(Typer) |
 
