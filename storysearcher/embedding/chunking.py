@@ -39,8 +39,22 @@ def split_into_chunks(n_tokens: int, size: int = 500, overlap: int = 50) -> list
         (overlap >= size면 다음 조각이 앞으로 나아가지 못해 끝나지 않는다)
     """
     # 1. 입력이 계약에 맞지 않으면 ValueError를 일으킨다
+    if n_tokens < 0 or size < 1 or overlap < 0 or overlap >= size:
+        raise ValueError(
+            f"조각 계산 입력이 잘못됐다: n_tokens={n_tokens}, size={size}, overlap={overlap} "
+            f"(n_tokens ≥ 0, size ≥ 1, 0 ≤ overlap < size 이어야 한다)"
+        )
     # 2. 한 번에 앞으로 나아가는 거리(step)를 구한다
+    step = size - overlap
     # 3. start = 0부터 시작해, end = min(start + size, n_tokens)인 조각을 목록에 넣는다
     # 4. end가 n_tokens에 닿으면 멈추고, 아니면 start를 step만큼 옮겨 3을 반복한다
+    chunks = []
+    start = 0
+    while start < n_tokens:
+        end = min(start + size, n_tokens)
+        chunks.append((start, end))
+        if end == n_tokens:
+            break
+        start += step
     # 5. 목록을 돌려준다
-    raise NotImplementedError
+    return chunks
