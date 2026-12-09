@@ -21,6 +21,9 @@ EmbedFn = Callable[[list[str]], list[list[float]]]
 STRATEGY_BASELINE = "baseline_vector"
 # Q-207 실험 A: 검색은 Baseline과 같고, 한국어 자연어 질의 문장만 영어 번역문으로 바꾼다(evaluation/translate.py)
 STRATEGY_TRANSLATED = "baseline_vector+translate_ko_en"
+# D-049 chunking 실험: 조각 벡터로 검색, 작품 점수 = 가장 가까운 조각. 번역을 쓰면 뒤에 "+translate_ko_en"을 붙인다
+STRATEGY_CHUNK = "chunk_max_vector"
+TRANSLATE_SUFFIX = "+translate_ko_en"
 
 
 @dataclass
@@ -41,8 +44,16 @@ def git_state() -> tuple[str | None, bool | None]:
 
 
 def run_baseline(session, queries: list[EvalQuery], embed_fn: EmbedFn | None, model: str, dim: int, k: int = 10,
-                 count_tokens: Callable[[str], int] | None = None) -> RunOutput:
-    """질의를 모두 검색한다. 작품 질의는 resolve로 content_id가 채워져 있어야 한다."""
+                 count_tokens: Callable[[str], int] | None = None, target: str = "work") -> RunOutput:
+    """질의를 모두 검색한다. 작품 질의는 resolve로 content_id가 채워져 있어야 한다.
+
+    target="work": 작품 벡터 검색(Baseline). target="chunk": 조각 검색(D-049). 질의 쪽 벡터는 두 경우 모두 같다
+    (자연어 질의는 질의 문장 임베딩, 작품 질의는 그 작품의 작품 벡터). 바뀌는 것은 검색 대상뿐이다.
+    """
+    if target not in ("work", "chunk"):
+        raise ValueError(f"알 수 없는 검색 대상: {target}")
+    by_vec = vs.search_by_vector if target == "work" else vs.search_chunks_by_vector
+    by_work = vs.search_by_work if target == "work" else vs.search_chunks_by_work
     out = RunOutput()
     texts = [q for q in queries if q.kind == "text"]
     if texts:
@@ -58,9 +69,9 @@ def run_baseline(session, queries: list[EvalQuery], embed_fn: EmbedFn | None, mo
         if q.kind == "work":
             if q.content_id is None:
                 raise ValueError(f"{q.id}: content_id가 없다 (resolve 먼저)")
-            out.results[q.id] = vs.search_by_work(session, q.content_id, model, dim, k)
+            out.results[q.id] = by_work(session, q.content_id, model, dim, k)
         else:
-            out.results[q.id] = vs.search_by_vector(session, qvec[q.id], model, dim, k)
+            out.results[q.id] = by_vec(session, qvec[q.id], model, dim, k)
     return out
 
 

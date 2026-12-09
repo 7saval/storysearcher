@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -51,6 +52,8 @@ class EmbeddingInput:
     tokens: int
     truncated: bool
     input_hash: str    # sha256(text). content_embeddings.input_hash와 비교해 재임베딩 여부를 정한다
+    target_kind: str = "work"   # work=작품 단위 1벡터, chunk=조각 (D-049)
+    chunk_index: int = 0        # 조각 번호(0부터). work는 0
 
 
 def openai_tokenizer(model: str = DEFAULT_MODEL) -> Tokenizer:
@@ -97,9 +100,8 @@ def build_input(content_id: int, plot: Source | None, episodes: Source | None, t
                           truncated=truncated, input_hash=hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 
-def load_inputs(session, tok: Tokenizer, max_tokens: int = MAX_INPUT_TOKENS,
-                content_ids: list[int] | None = None) -> list[EmbeddingInput]:
-    """최종 코퍼스(in_corpus)의 입력 텍스트 목록. content_ids를 주면 그 작품만."""
+def _load_sources(session, content_ids: list[int] | None = None) -> dict[int, dict[str, Source]]:
+    """최종 코퍼스(in_corpus) 작품별 원본 {작품 id: {kind: Source}}."""
     q = (select(ContentSource.content_id, ContentSource.id, ContentSource.kind, ContentSource.text,
                 ContentSource.word_count)
          .join(Content, Content.id == ContentSource.content_id)
@@ -109,9 +111,63 @@ def load_inputs(session, tok: Tokenizer, max_tokens: int = MAX_INPUT_TOKENS,
     by: dict[int, dict[str, Source]] = {}
     for cid, sid, kind, text, wc in session.execute(q):
         by.setdefault(cid, {})[kind] = Source(sid, kind, text or "", wc or 0)
+    return by
+
+
+def load_inputs(session, tok: Tokenizer, max_tokens: int = MAX_INPUT_TOKENS,
+                content_ids: list[int] | None = None) -> list[EmbeddingInput]:
+    """최종 코퍼스(in_corpus)의 입력 텍스트 목록. content_ids를 주면 그 작품만."""
+    by = _load_sources(session, content_ids)
     out = []
     for cid in sorted(by):
         item = build_input(cid, by[cid].get("plot"), by[cid].get("episodes"), tok, max_tokens)
         if item:
             out.append(item)
+    return out
+
+
+# ── chunking 실험 (D-049) ─────────────────────────────────────────────
+# 조각 위치 계산 split_into_chunks(chunking.py)는 사용자 직접 작성. 여기서는 위치를 받아 글로 바꾸는 배관만 한다.
+Splitter = Callable[[int, int, int], list[tuple[int, int]]]
+
+
+def _decode_span(tok: Tokenizer, ids: list[int]) -> str:
+    """토큰 조각 → 글. 조각 경계에서 한 글자(예: é)의 바이트가 갈리면 깨진 글자(�) 대신 그 바이트를 버린다."""
+    decode_bytes = getattr(tok, "decode_bytes", None)  # tiktoken에만 있다. 테스트용 가짜 토크나이저는 decode만
+    if decode_bytes is not None:
+        return decode_bytes(ids).decode("utf-8", errors="ignore").strip()
+    return tok.decode(ids).strip()
+
+
+def build_chunks(content_id: int, plot: Source | None, episodes: Source | None, tok: Tokenizer,
+                 size: int, overlap: int, splitter: Splitter) -> list[EmbeddingInput]:
+    """D-049: Baseline과 같은 원본(D-036 규칙 1·2)을 자르지 않은 전체로 조각낸다. 빈 조각은 건너뛴다(번호는 위치 순서)."""
+    if size > MAX_INPUT_TOKENS:
+        raise ValueError(f"조각 크기 {size}가 모델 입력 한도 {MAX_INPUT_TOKENS}보다 크다")
+    src = choose_source(plot, episodes)
+    if src is None:
+        return []
+    ids = tok.encode(src.text)
+    out = []
+    for idx, (start, end) in enumerate(splitter(len(ids), size, overlap)):
+        text = _decode_span(tok, ids[start:end])
+        if not text:
+            continue
+        out.append(EmbeddingInput(content_id=content_id, source_id=src.source_id, kind=src.kind, text=text,
+                                  tokens=len(tok.encode(text)), truncated=False,
+                                  input_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                                  target_kind="chunk", chunk_index=idx))
+    return out
+
+
+def load_chunk_inputs(session, tok: Tokenizer, size: int, overlap: int, splitter: Splitter | None = None,
+                      content_ids: list[int] | None = None) -> list[EmbeddingInput]:
+    """최종 코퍼스 전체의 조각 목록(작품 id, 조각 번호 순). splitter를 주지 않으면 사용자 함수 split_into_chunks."""
+    if splitter is None:
+        from storysearcher.embedding.chunking import split_into_chunks
+        splitter = split_into_chunks
+    by = _load_sources(session, content_ids)
+    out = []
+    for cid in sorted(by):
+        out += build_chunks(cid, by[cid].get("plot"), by[cid].get("episodes"), tok, size, overlap, splitter)
     return out

@@ -189,6 +189,9 @@ def embed_cmd(
     batch_size: int = typer.Option(64, help="API 요청 1번에 넣을 글 수"),
     price_per_m: float = typer.Option(0.02, help="100만 토큰당 가격(USD, D-012 확인 단가)"),
     yes: bool = typer.Option(False, "--yes", help="실제로 API를 호출한다. 생략하면 계획만 보여 준다"),
+    chunks: bool = typer.Option(False, "--chunks", help="D-049: 작품 대신 조각(chunk)을 임베딩한다. --limit은 작품 수"),
+    chunk_size: int = typer.Option(500, help="--chunks 조각 크기(토큰, D-049)"),
+    chunk_overlap: int = typer.Option(50, help="--chunks 이웃 조각 겹침(토큰, D-049)"),
 ) -> None:
     """Phase 2: 코퍼스 입력 텍스트를 임베딩해 저장한다. 같은 입력이 이미 저장된 작품은 건너뛴다(이어서 하기)."""
     import json
@@ -206,16 +209,32 @@ def embed_cmd(
     if local:
         price_per_m = 0.0  # 로컬 GPU, 외부 비용 없음
     # 입력 텍스트는 모델과 상관없이 OpenAI 토크나이저 기준으로 고른다(D-036, 모델 비교 통제)
-    p = emb.plan(model, openai_tokenizer(), limit=limit or None)
-    typer.echo(f"코퍼스 입력 {len(p.inputs)}편 | 이번 처리 {len(p.todo)}편 | 토큰 {p.tokens:,} | "
-               f"예상 비용 ${p.tokens / 1e6 * price_per_m:.4f} | 모델 {model}")
-    if not p.todo:
+    if chunks:
+        try:
+            p = emb.chunk_plan(model, openai_tokenizer(), chunk_size, chunk_overlap, limit_works=limit or None)
+        except NotImplementedError:
+            typer.echo("split_into_chunks가 아직 구현되지 않았다 (storysearcher/embedding/chunking.py, 사용자 직접 작성)")
+            raise typer.Exit(1)
+        n_todo_works = len({i.content_id for i in p.todo})
+        typer.echo(f"조각 규칙: 크기 {chunk_size}, 겹침 {chunk_overlap} (D-049) | 코퍼스 {p.works}편 → 조각 {len(p.inputs):,}개 "
+                   f"(작품당 평균 {len(p.inputs) / max(p.works, 1):.1f}) | 전체 토큰 {sum(i.tokens for i in p.inputs):,}")
+        typer.echo(f"이번 처리 {n_todo_works}편 조각 {len(p.todo):,}개 | 토큰 {p.tokens:,} | "
+                   f"예상 비용 ${p.tokens / 1e6 * price_per_m:.4f} | 지울 옛 조각 {len(p.stale)}개 | 모델 {model}")
+    else:
+        p = emb.plan(model, openai_tokenizer(), limit=limit or None)
+        typer.echo(f"코퍼스 입력 {len(p.inputs)}편 | 이번 처리 {len(p.todo)}편 | 토큰 {p.tokens:,} | "
+                   f"예상 비용 ${p.tokens / 1e6 * price_per_m:.4f} | 모델 {model}")
+    if not p.todo and not getattr(p, "stale", None):
         typer.echo("할 일 없음 (모두 같은 입력으로 저장돼 있다)")
         return
     if not yes:
         typer.echo("계획만 출력했다. 실제로 API를 호출하려면 --yes를 붙인다.")
         return
     params = {"model": model, "limit": limit, "batch_size": batch_size, "local": local}
+    if chunks:
+        params |= {"target_kind": "chunk", "chunk_size": chunk_size, "chunk_overlap": chunk_overlap}
+        if p.stale:
+            typer.echo(f"옛 조각 {emb.delete_stale_chunks(model, p.stale)}개를 지웠다")
     if local:
         from storysearcher.embedding.local import over_limit
 
@@ -301,6 +320,9 @@ def eval_run_cmd(
     translations: str = typer.Option("", "--translations",
                                      help="Q-207 실험 A: 한국어 질의를 이 번역 파일(eval-translate)의 영어 문장으로 바꿔 실행"),
     yes: bool = typer.Option(False, "--yes", help="실제로 실행한다(자연어 질의 임베딩 API 1회). 생략하면 계획만"),
+    chunks: bool = typer.Option(False, "--chunks", help="D-049: 조각 검색(작품 점수 = 가장 가까운 조각)"),
+    chunk_size: int = typer.Option(500, help="--chunks 조각 크기(토큰). DB의 조각이 이 규칙과 같아야 실행한다"),
+    chunk_overlap: int = typer.Option(50, help="--chunks 겹침(토큰)"),
 ) -> None:
     """⑧ Baseline 평가 실행: 질의셋 50개를 검색해 evaluation_runs/results에 저장한다 (D-023, D-040)."""
     from pathlib import Path
@@ -331,12 +353,30 @@ def eval_run_cmd(
             typer.echo("주의: 번역 파일을 만든 뒤 질의셋 파일이 바뀌었다(sha256 불일치). 원문 대조로 다시 확인한다")
         qs = TR.apply(qs, record)  # 원문이 다르거나 빠진 질의가 있으면 여기서 멈춘다
         strategy = runner.STRATEGY_TRANSLATED
+        if chunks:
+            strategy = runner.STRATEGY_CHUNK + runner.TRANSLATE_SUFFIX
         params["translation"] = {"file": translations, **{key: record[key] for key in
                                  ("model", "prompt_version", "prompt_sha256", "created_at", "items")}}
         typer.echo(f"번역 적용: 한국어 질의 {len(record['items'])}개 → 영어 ({record['model']}, {record['prompt_version']})")
         for qid, it in record["items"].items():
             typer.echo(f"  {qid}: {it['source']}  →  {it['en']}")
     tok = openai_tokenizer()
+    if chunks:
+        if not translations:
+            strategy = runner.STRATEGY_CHUNK
+        # 조각이 이 규칙대로 모두 저장돼 있어야 한다. 일부만 있으면 그 작품들만 유리해지므로 실행하지 않는다
+        try:
+            cp = emb.chunk_plan(model, tok, chunk_size, chunk_overlap)
+        except NotImplementedError:
+            typer.echo("split_into_chunks가 아직 구현되지 않았다 (storysearcher/embedding/chunking.py, 사용자 직접 작성)")
+            raise typer.Exit(1)
+        typer.echo(f"조각 검색(D-049): 크기 {chunk_size}, 겹침 {chunk_overlap} | 조각 {len(cp.inputs):,}개 / {cp.works}편 | "
+                   f"미저장 {len(cp.todo)}개, 옛 조각 {len(cp.stale)}개")
+        if not cp.consistent:
+            typer.echo("DB의 조각이 이 규칙과 다르다. 먼저 embed --chunks (같은 크기·겹침)로 맞춘다.")
+            raise typer.Exit(1)
+        params |= {"target_kind": "chunk", "chunk_size": chunk_size, "chunk_overlap": chunk_overlap,
+                   "n_chunks": len(cp.inputs)}
     texts = [q for q in qs if q.kind == "text"]
     tokens = sum(len(tok.encode(q.text)) for q in texts)
     where = "로컬 GPU(외부 요청 없음)" if local else "API 요청 1번"
@@ -350,7 +390,10 @@ def eval_run_cmd(
     embed_fn = fn if local else (lambda batch: emb.call_with_retry(fn, batch, log=typer.echo))
     with session_scope() as s:
         out = runner.run_baseline(s, qs, embed_fn, model, dim, k,
-                                  count_tokens=None if local else (lambda t: len(tok.encode(t))))
+                                  count_tokens=None if local else (lambda t: len(tok.encode(t))),
+                                  target="chunk" if chunks else "work")
+    if chunks:  # 어느 조각이 맞았는지 남긴다(회차 요약 뒷부분이 맞았는가 등 Q-203 분석용)
+        params["best_chunk"] = {qid: {str(h.content_id): h.chunk_index for h in hits} for qid, hits in out.results.items()}
     run_id = runner.save_run(out, query_set=Q.DEFAULT_PATH.stem, query_set_sha256=sha,
                              strategy=strategy, model=model, params=params, notes=notes or None)
     commit, dirty = runner.git_state()

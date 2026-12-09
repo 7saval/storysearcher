@@ -26,6 +26,7 @@ class Hit:
     title: str
     title_ko: str | None
     distance: float      # pgvector 코사인 거리
+    chunk_index: int | None = None  # 조각 검색(D-049)에서 이 작품의 가장 가까운 조각 번호. 작품 벡터 검색은 None
 
     @property
     def similarity(self) -> float:
@@ -97,6 +98,62 @@ def search_by_text(session, query: str, embed_fn: Callable[[list[str]], list[lis
     """시나리오 A. 질의 글을 임베딩해 검색한다(API 1회)."""
     [vec] = embed_fn([query])
     return search_by_vector(session, vec, model, dim, k, types)
+
+
+# ── chunking 실험 (D-049): 작품 점수 = 그 작품 조각 중 가장 가까운 조각의 거리 ──────────
+
+def build_chunk_search_sql(query_vec: Sequence[float], model: str, dim: int, k: int = 10,
+                           types: Sequence[str] | None = None, exclude_ids: Sequence[int] = ()) -> tuple[str, dict]:
+    """조각 벡터 전체와 거리를 잰 뒤 작품별 최솟값(= 최고점)으로 묶어 가까운 작품 k개.
+
+    인덱스 없이 전부 비교하는 정확 검색이다. 작품별로 묶어야 하므로 "가까운 조각 k개"만 뽑으면
+    한 작품의 조각들이 자리를 차지해 작품이 k개보다 적게 나올 수 있다. 그래서 묶은 뒤 자른다.
+    """
+    if len(query_vec) != dim:
+        raise ValueError(f"질의 벡터 차원 {len(query_vec)} ≠ {dim}")
+    d = _dim(dim)
+    where = ["ce.model = :model", "ce.target_kind = 'chunk'", "c.in_corpus"]
+    params: dict = {"model": model, "q": _vec_literal(query_vec), "k": k}
+    if types:
+        bad = set(types) - set(TYPES)
+        if bad:
+            raise ValueError(f"알 수 없는 유형: {bad}")
+        where.append("c.type = ANY(:types)")
+        params["types"] = list(types)
+    if exclude_ids:
+        where.append("NOT (ce.content_id = ANY(:ex))")
+        params["ex"] = list(exclude_ids)
+    sql = f"""
+        WITH d AS (
+            SELECT ce.content_id, ce.chunk_index,
+                   (ce.embedding::vector({d}) <=> CAST(:q AS vector({d}))) AS distance
+            FROM content_embeddings ce JOIN contents c ON c.id = ce.content_id
+            WHERE {' AND '.join(where)}
+        )
+        SELECT d.content_id, c.type, c.title, c.title_ko, min(d.distance) AS distance,
+               (array_agg(d.chunk_index ORDER BY d.distance, d.chunk_index))[1] AS chunk_index
+        FROM d JOIN contents c ON c.id = d.content_id
+        GROUP BY d.content_id, c.type, c.title, c.title_ko
+        ORDER BY min(d.distance), d.content_id
+        LIMIT :k"""
+    return sql, params
+
+
+def search_chunks_by_vector(session, query_vec: Sequence[float], model: str, dim: int, k: int = 10,
+                            types: Sequence[str] | None = None, exclude_ids: Sequence[int] = ()) -> list[Hit]:
+    sql, params = build_chunk_search_sql(query_vec, model, dim, k, types, exclude_ids)
+    rows = session.execute(text(sql), params).all()
+    return [Hit(i + 1, r.content_id, r.type, r.title, r.title_ko, float(r.distance), int(r.chunk_index))
+            for i, r in enumerate(rows)]
+
+
+def search_chunks_by_work(session, content_id: int, model: str, dim: int, k: int = 10,
+                          types: Sequence[str] | None = None) -> list[Hit]:
+    """D-049 W 질의: 질의 작품의 작품 벡터(Baseline과 같은 것)로 조각을 검색하고, 자기 자신의 조각은 뺀다."""
+    vec = stored_vector(session, content_id, model)
+    if vec is None:
+        raise LookupError(f"작품 {content_id}의 {model} 작품 벡터가 없다 (embed 먼저)")
+    return search_chunks_by_vector(session, vec, model, dim, k, types, exclude_ids=[content_id])
 
 
 def check_against_pgvector(session, query_vec: Sequence[float], hits: list[Hit], model: str,
