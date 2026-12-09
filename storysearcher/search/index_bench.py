@@ -117,7 +117,8 @@ def run_benchmark(session, model: str, dim: int, k: int = 10, n_queries: int = 2
     existing = session.execute(text("""SELECT indexname FROM pg_indexes WHERE tablename = 'content_embeddings'
                                        AND (indexdef ILIKE '%hnsw%' OR indexdef ILIKE '%ivfflat%')""")).scalars().all()
     if existing:
-        raise RuntimeError(f"이미 벡터 인덱스가 있다 {existing}. '인덱스 없음' 조건을 잴 수 없다")
+        raise RuntimeError(f"이미 벡터 인덱스가 있다 {existing}. '인덱스 없음' 조건을 잴 수 없다. "
+                           "D-051 상시 인덱스라면 측정 전에 alembic downgrade 588af5267086, 측정 후 upgrade head")
 
     ids = sample_queries(session, model, n_queries, seed)
     queries = {qid: stored_vector(session, qid, model) for qid in ids}

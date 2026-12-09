@@ -7,10 +7,16 @@ content_embeddings.embedding은 차원 미지정 열이라 `embedding::vector(di
 두 가지 검색 (AI_SEARCH §2)
   - 시나리오 A 자연어 질의: 질의 글을 임베딩한 벡터로 검색 (API 1회)
   - 시나리오 B 작품 기반:   그 작품의 저장된 벡터로 검색, 자기 자신은 결과에서 뺀다 (API 없음)
+
+인덱스 모드 (D-051)
+  - exact(기본값): 인덱스 없이 전부 비교하는 정확 검색. HNSW 인덱스가 있어도 그 트랜잭션에서 인덱스 스캔을 끈다.
+    평가 점수(실행 20 등)와 서비스 결과가 같아지게 하려는 것이다.
+  - hnsw: 부분 HNSW 인덱스(text-embedding-3-small 작품 벡터)를 쓰는 근사 검색. 학습·측정용 옵션.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from sqlalchemy import text
@@ -31,6 +37,64 @@ class Hit:
     @property
     def similarity(self) -> float:
         return 1.0 - self.distance
+
+
+# ── 인덱스 모드 (D-051) ─────────────────────────────────────────────
+
+HNSW_INDEX = "ix_content_embeddings_hnsw_te3s_work"   # 마이그레이션 577d1be9650c
+HNSW_MODEL = "text-embedding-3-small"                  # 인덱스가 걸린 모델(부분 인덱스 조건)
+ITERATIVE_SCANS = ("off", "relaxed_order", "strict_order")  # pgvector 0.8.0 hnsw.iterative_scan 값 (DB에서 확인)
+
+
+@dataclass(frozen=True)
+class IndexMode:
+    kind: str = "exact"            # exact / hnsw
+    ef_search: int = 40            # hnsw만: 탐색 폭(pgvector 기본값 40)
+    iterative_scan: str = "off"    # hnsw만: 필터로 결과가 모자랄 때 더 찾아 들어갈지
+
+    def __post_init__(self):
+        if self.kind not in ("exact", "hnsw"):
+            raise ValueError(f"인덱스 모드는 exact 또는 hnsw: {self.kind!r}")
+        if not isinstance(self.ef_search, int) or self.ef_search < 1:
+            raise ValueError(f"ef_search는 1 이상 정수: {self.ef_search!r}")
+        if self.iterative_scan not in ITERATIVE_SCANS:
+            raise ValueError(f"iterative_scan은 {ITERATIVE_SCANS} 중 하나: {self.iterative_scan!r}")
+
+    def settings(self) -> dict[str, str]:
+        if self.kind == "exact":
+            return {"enable_indexscan": "off"}
+        return {"enable_indexscan": "on", "hnsw.ef_search": str(self.ef_search),
+                "hnsw.iterative_scan": self.iterative_scan}
+
+    def label(self) -> str:
+        return "exact" if self.kind == "exact" else f"hnsw(ef={self.ef_search}, iter={self.iterative_scan})"
+
+
+EXACT = IndexMode()
+
+
+@contextmanager
+def index_mode(session, mode: IndexMode) -> Iterator[None]:
+    """이 블록 안의 질의에만 인덱스 설정을 적용하고, 끝나면 이전 값으로 되돌린다(트랜잭션 범위 set_config)."""
+    names = list(mode.settings())
+    prev = {n: session.execute(text("SELECT current_setting(:n, true)"), {"n": n}).scalar() for n in names}
+    for n, v in mode.settings().items():
+        session.execute(text("SELECT set_config(:n, :v, true)"), {"n": n, "v": v})
+    try:
+        yield
+    finally:
+        for n, v in prev.items():
+            if v is not None:
+                session.execute(text("SELECT set_config(:n, :v, true)"), {"n": n, "v": v})
+
+
+def hnsw_index_exists(session) -> bool:
+    return session.execute(text("SELECT 1 FROM pg_indexes WHERE indexname = :n"), {"n": HNSW_INDEX}).first() is not None
+
+
+def _check_mode(mode: IndexMode, model: str) -> None:
+    if mode.kind == "hnsw" and model != HNSW_MODEL:
+        raise ValueError(f"HNSW 인덱스는 {HNSW_MODEL} 작품 벡터에만 있다 (요청 모델: {model})")
 
 
 def _vec_literal(vec: Sequence[float]) -> str:
@@ -71,9 +135,12 @@ def build_search_sql(query_vec: Sequence[float], model: str, dim: int, k: int = 
 
 
 def search_by_vector(session, query_vec: Sequence[float], model: str, dim: int, k: int = 10,
-                     types: Sequence[str] | None = None, exclude_ids: Sequence[int] = ()) -> list[Hit]:
+                     types: Sequence[str] | None = None, exclude_ids: Sequence[int] = (),
+                     mode: IndexMode = EXACT) -> list[Hit]:
+    _check_mode(mode, model)
     sql, params = build_search_sql(query_vec, model, dim, k, types, exclude_ids)
-    rows = session.execute(text(sql), params).all()
+    with index_mode(session, mode):
+        rows = session.execute(text(sql), params).all()
     return [Hit(i + 1, r.content_id, r.type, r.title, r.title_ko, float(r.distance)) for i, r in enumerate(rows)]
 
 
@@ -85,19 +152,19 @@ def stored_vector(session, content_id: int, model: str) -> list[float] | None:
 
 
 def search_by_work(session, content_id: int, model: str, dim: int, k: int = 10,
-                   types: Sequence[str] | None = None) -> list[Hit]:
+                   types: Sequence[str] | None = None, mode: IndexMode = EXACT) -> list[Hit]:
     """시나리오 B. 저장된 벡터를 질의로 쓰고 자기 자신은 뺀다."""
     vec = stored_vector(session, content_id, model)
     if vec is None:
         raise LookupError(f"작품 {content_id}의 {model} 임베딩이 없다 (embed 먼저)")
-    return search_by_vector(session, vec, model, dim, k, types, exclude_ids=[content_id])
+    return search_by_vector(session, vec, model, dim, k, types, exclude_ids=[content_id], mode=mode)
 
 
 def search_by_text(session, query: str, embed_fn: Callable[[list[str]], list[list[float]]], model: str, dim: int,
-                   k: int = 10, types: Sequence[str] | None = None) -> list[Hit]:
+                   k: int = 10, types: Sequence[str] | None = None, mode: IndexMode = EXACT) -> list[Hit]:
     """시나리오 A. 질의 글을 임베딩해 검색한다(API 1회)."""
     [vec] = embed_fn([query])
-    return search_by_vector(session, vec, model, dim, k, types)
+    return search_by_vector(session, vec, model, dim, k, types, mode=mode)
 
 
 # ── chunking 실험 (D-049): 작품 점수 = 그 작품 조각 중 가장 가까운 조각의 거리 ──────────

@@ -259,8 +259,13 @@ def search_cmd(
     k: int = typer.Option(10, help="결과 수"),
     type_: list[str] = typer.Option([], "--type", help="결과 유형 제한: movie / series / book (여러 번 가능)"),
     check: bool = typer.Option(False, "--check", help="직접 구현한 cosine_similarity와 pgvector 결과를 비교"),
+    index: str = typer.Option("exact", "--index", help="D-051: exact(정확 검색, 기본) / hnsw(근사 검색, 측정용)"),
+    ef_search: int = typer.Option(40, "--ef-search", help="--index hnsw 탐색 폭 (pgvector 기본 40)"),
+    iterative_scan: str = typer.Option("off", "--iterative-scan", help="--index hnsw: off / relaxed_order / strict_order"),
 ) -> None:
     """Phase 2 Baseline 벡터 검색. 코사인 거리(pgvector <=>)가 가까운 작품 k개를 보여 준다."""
+    import time
+
     from sqlalchemy import select
 
     from storysearcher.db import Content, session_scope
@@ -271,9 +276,14 @@ def search_cmd(
         raise typer.BadParameter("질의 문장 또는 --work 중 하나만 준다")
     try:
         dim = registry.dimension(model)
-    except KeyError as e:
+        mode = vs.IndexMode(index, ef_search, iterative_scan)
+    except (KeyError, ValueError) as e:
         raise typer.BadParameter(str(e))
+    embed_ms = 0.0
     with session_scope() as s:
+        if mode.kind == "hnsw" and not vs.hnsw_index_exists(s):
+            typer.echo(f"HNSW 인덱스 {vs.HNSW_INDEX}가 없다. 먼저 uv run alembic upgrade head")
+            raise typer.Exit(1)
         if work:
             q = select(Content.id, Content.title).where(Content.in_corpus)
             q = q.where(Content.id == int(work)) if work.isdigit() else q.where(Content.title == work)
@@ -286,19 +296,25 @@ def search_cmd(
             if qvec is None:
                 typer.echo(f"이 작품의 {model} 임베딩이 없다. 먼저 embed를 실행한다.")
                 raise typer.Exit(1)
-            hits = vs.search_by_work(s, cid, model, dim, k, type_ or None)
+            t0 = time.perf_counter()
+            hits = vs.search_by_vector(s, qvec, model, dim, k, type_ or None, exclude_ids=[cid], mode=mode)
         else:
             try:
+                t0 = time.perf_counter()
                 [qvec] = registry.embed_fn(model)([query])
+                embed_ms = (time.perf_counter() - t0) * 1000
             except NotImplementedError:
                 typer.echo("embed_texts가 아직 구현되지 않았다 (storysearcher/embedding/api.py, 사용자 직접 작성)")
                 raise typer.Exit(1)
-            hits = vs.search_by_vector(s, qvec, model, dim, k, type_ or None)
+            t0 = time.perf_counter()
+            hits = vs.search_by_vector(s, qvec, model, dim, k, type_ or None, mode=mode)
+        search_ms = (time.perf_counter() - t0) * 1000
         if not hits:
             typer.echo(f"결과 없음: {model} 임베딩이 저장돼 있지 않다. 먼저 embed를 실행한다.")
             raise typer.Exit(1)
         for h in hits:
             typer.echo(f"{h.rank:>3}. {h.similarity:.4f}  {h.type:6} {h.title}" + (f" / {h.title_ko}" if h.title_ko else ""))
+        typer.echo(f"시간: 질의 임베딩 {embed_ms:.0f} ms, DB 검색 {search_ms:.1f} ms ({mode.label()})")
         if check:
             from storysearcher.embedding.similarity import cosine_similarity
 
@@ -323,6 +339,9 @@ def eval_run_cmd(
     chunks: bool = typer.Option(False, "--chunks", help="D-049: 조각 검색(작품 점수 = 가장 가까운 조각)"),
     chunk_size: int = typer.Option(500, help="--chunks 조각 크기(토큰). DB의 조각이 이 규칙과 같아야 실행한다"),
     chunk_overlap: int = typer.Option(50, help="--chunks 겹침(토큰)"),
+    index: str = typer.Option("exact", "--index", help="D-051: exact(정확 검색, 기본) / hnsw(근사 검색, 측정용)"),
+    ef_search: int = typer.Option(40, "--ef-search", help="--index hnsw 탐색 폭 (pgvector 기본 40)"),
+    iterative_scan: str = typer.Option("off", "--iterative-scan", help="--index hnsw: off / relaxed_order / strict_order"),
 ) -> None:
     """⑧ Baseline 평가 실행: 질의셋 50개를 검색해 evaluation_runs/results에 저장한다 (D-023, D-040)."""
     from pathlib import Path
@@ -334,11 +353,22 @@ def eval_run_cmd(
     from storysearcher.evaluation import runner
     from storysearcher.evaluation import translate as TR
     from storysearcher.pipeline import embed as emb
+    from storysearcher.search import vector as vs
 
     try:
         dim = registry.dimension(model)
-    except KeyError as e:
+        mode = vs.IndexMode(index, ef_search, iterative_scan)
+    except (KeyError, ValueError) as e:
         raise typer.BadParameter(str(e))
+    if mode.kind == "hnsw":
+        if chunks:
+            raise typer.BadParameter("조각 검색에는 인덱스가 없다 (D-051)")
+        if model != vs.HNSW_MODEL:
+            raise typer.BadParameter(f"HNSW 인덱스는 {vs.HNSW_MODEL} 작품 벡터에만 있다")
+        with session_scope() as s:
+            if not vs.hnsw_index_exists(s):
+                typer.echo(f"HNSW 인덱스 {vs.HNSW_INDEX}가 없다. 먼저 uv run alembic upgrade head")
+                raise typer.Exit(1)
     local = registry.is_local(model)
     if local:
         price_per_m = 0.0  # 로컬 GPU, 외부 비용 없음
@@ -377,6 +407,13 @@ def eval_run_cmd(
             raise typer.Exit(1)
         params |= {"target_kind": "chunk", "chunk_size": chunk_size, "chunk_overlap": chunk_overlap,
                    "n_chunks": len(cp.inputs)}
+    if mode.kind == "hnsw":
+        strategy += runner.HNSW_SUFFIX
+        params["index"] = {"kind": "hnsw", "name": vs.HNSW_INDEX, "ef_search": mode.ef_search,
+                           "iterative_scan": mode.iterative_scan, "m": 16, "ef_construction": 64}
+        typer.echo(f"인덱스(D-051): {mode.label()} | 같은 질의 벡터로 정확 검색도 함께 돌려 params.exact_shadow에 남긴다")
+    else:
+        params["index"] = {"kind": "exact"}
     texts = [q for q in qs if q.kind == "text"]
     tokens = sum(len(tok.encode(q.text)) for q in texts)
     where = "로컬 GPU(외부 요청 없음)" if local else "API 요청 1번"
@@ -391,7 +428,9 @@ def eval_run_cmd(
     with session_scope() as s:
         out = runner.run_baseline(s, qs, embed_fn, model, dim, k,
                                   count_tokens=None if local else (lambda t: len(tok.encode(t))),
-                                  target="chunk" if chunks else "work")
+                                  target="chunk" if chunks else "work", mode=mode)
+    if out.exact_shadow:
+        params["exact_shadow"] = out.exact_shadow
     if chunks:  # 어느 조각이 맞았는지 남긴다(회차 요약 뒷부분이 맞았는가 등 Q-203 분석용)
         params["best_chunk"] = {qid: {str(h.content_id): h.chunk_index for h in hits} for qid, hits in out.results.items()}
     run_id = runner.save_run(out, query_set=Q.DEFAULT_PATH.stem, query_set_sha256=sha,
@@ -627,6 +666,118 @@ def bench_index_cmd(
     typer.echo(json.dumps(r, ensure_ascii=False, indent=1))
     typer.echo(f"보고서 저장: {Path(out)}")
 
+
+@app.command("index-check")
+def index_check_cmd(
+    run: int = typer.Option(0, "--run", help="측정 1: --index hnsw로 만든 평가 실행 id (params.exact_shadow와 비교)"),
+    baseline_run: int = typer.Option(20, "--baseline-run", help="정확 검색 결과가 이 실행과 같은지(임베딩 흔들림 확인)"),
+    filters: bool = typer.Option(False, "--filters", help="측정 2: 유형 필터 × 반복 스캔 비교(자연어 질의 임베딩 API 1회)"),
+    translations: str = typer.Option("_docs/eval/translations/ko_en_v1.json", "--translations", help="측정 2의 번역 파일"),
+    yes: bool = typer.Option(False, "--yes", help="측정 2를 실제로 실행한다. 생략하면 계획만"),
+    k: int = typer.Option(10, help="상위 몇 개를 비교할지"),
+    labels_path: str = typer.Option("_docs/eval/labels_v1.csv", "--labels", help="빠진·추가된 작품의 점수 표시용"),
+) -> None:
+    """D-051 인덱스 측정 보고서: 정확 검색 vs HNSW. 보고서는 _docs/eval/runs/에 저장한다."""
+    import json
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from storysearcher.config import ROOT
+    from storysearcher.db import Content, session_scope
+    from storysearcher.embedding import registry
+    from storysearcher.evaluation import labels as LB
+    from storysearcher.evaluation import queries as Q
+    from storysearcher.evaluation import runner
+    from storysearcher.evaluation import translate as TR
+    from storysearcher.pipeline import embed as emb
+    from storysearcher.search import index_check as IC
+    from storysearcher.search import vector as vs
+
+    if not run and not filters:
+        raise typer.BadParameter("--run 또는 --filters 중 하나 이상을 준다")
+    with session_scope() as s:
+        if not vs.hnsw_index_exists(s):
+            typer.echo(f"HNSW 인덱스 {vs.HNSW_INDEX}가 없다. 먼저 uv run alembic upgrade head")
+            raise typer.Exit(1)
+        titles = dict(s.execute(select(Content.id, Content.title)).all())
+    try:
+        if run:
+            lab = LB.read_labels(Path(labels_path))
+            with session_scope() as s:
+                rec, approx = runner.load_run(s, run)
+                _, base = runner.load_run(s, baseline_run)
+            shadow = (rec.params or {}).get("exact_shadow")
+            if not shadow:
+                typer.echo(f"실행 {run}에 exact_shadow가 없다. eval-run --index hnsw로 만든 실행인지 확인한다")
+                raise typer.Exit(1)
+            idx = (rec.params or {}).get("index", {})
+            d_index = IC.compare_lists(shadow, approx, k)
+            d_base = IC.compare_lists({q: v for q, v in base.items()}, shadow, k)
+
+            def fmt(qid, ids):
+                sc = lab.scores.get(qid, {})
+                return ", ".join(f"{titles.get(c, c)}({sc.get(c, '미채점')})" for c in ids) or "-"
+
+            lines = [f"# 인덱스 측정 1 — 실행 {run} (HNSW) vs 같은 질의 벡터의 정확 검색", "",
+                     f"> `storysearcher index-check --run {run}` 자동 생성 (D-051). 전략 `{rec.strategy}`, "
+                     f"인덱스 `{json.dumps(idx, ensure_ascii=False)}`, 커밋 `{(rec.git_commit or '?')[:7]}`", "",
+                     "- 재현율: 정확 검색 상위 k편 중 HNSW 상위 k편에도 있는 비율(사람 채점과 무관)",
+                     "- 괄호 안 숫자는 라벨 점수(0~3). nDCG 비교는 `eval-score --run`으로 따로 본다", "",
+                     "## 요약", "", "| 비교 | " + " | ".join(IC.summarize(d_index)) + " |",
+                     "|" + "---|" * (len(IC.summarize(d_index)) + 1),
+                     f"| HNSW vs 정확(같은 벡터) | " + " | ".join(str(v) for v in IC.summarize(d_index).values()) + " |",
+                     f"| 정확(이번) vs 실행 {baseline_run} | " + " | ".join(str(v) for v in IC.summarize(d_base).values()) + " |",
+                     "", f"정확(이번) vs 실행 {baseline_run}이 모두 같으면 회귀 확인 통과다. 다르면 그 차이는 인덱스가 아니라 "
+                     "질의 임베딩의 흔들림(자연어 질의) 또는 코드 변경이다.", "",
+                     "## HNSW가 정확 검색과 다른 질의", "",
+                     "| 질의 | 재현율 | 빠진 작품(점수) | 대신 들어온 작품(점수) | 순위 바뀐 작품 수 |", "|---|---|---|---|---|"]
+            for qid, d in d_index.items():
+                if not d.same:
+                    lines.append(f"| {qid} | {d.recall} | {fmt(qid, d.missed)} | {fmt(qid, d.added)} | {len(d.moved)} |")
+            diff_base = [qid for qid, d in d_base.items() if not d.same]
+            lines += ["", f"## 정확(이번)이 실행 {baseline_run}과 다른 질의", "", ", ".join(diff_base) or "없음"]
+            out = Path(f"_docs/eval/runs/index_check_run{run}.md")
+            (ROOT / out).write_text("\n".join(lines) + "\n", encoding="utf-8")
+            typer.echo(f"HNSW vs 정확: {IC.summarize(d_index)}")
+            typer.echo(f"정확 vs 실행 {baseline_run}: {IC.summarize(d_base)}")
+            typer.echo(f"보고서 저장: {out}")
+        if filters:
+            model = vs.HNSW_MODEL
+            dim = registry.dimension(model)
+            with session_scope() as s:
+                qs = Q.resolve(s, Q.load())
+            qs = TR.apply(qs, TR.load(Path(translations)))
+            texts = [q for q in qs if q.kind == "text"]
+            typer.echo(f"측정 2: 질의 {len(qs)}개 × 필터 {[','.join(f) for f in IC.FILTERS]} × "
+                       f"모드 {['exact'] + [m.label() for m in IC.FILTER_MODES]} | 자연어 질의 {len(texts)}개 임베딩 API 1번")
+            if not yes:
+                typer.echo("계획만 출력했다. 실제로 실행하려면 --yes를 붙인다.")
+                return
+            fn = registry.embed_fn(model)
+            vecs = emb.call_with_retry(fn, [q.text for q in texts], log=typer.echo)
+            qvecs = {q.id: (v, []) for q, v in zip(texts, vecs)}
+            with session_scope() as s:
+                for q in qs:
+                    if q.kind == "work":
+                        qvecs[q.id] = (vs.stored_vector(s, q.content_id, model), [q.content_id])
+                rows = IC.filter_check(s, qvecs, model, dim, k)
+            cols = [c for c in rows[0] if c != "적게 낸 질의 ID"]
+            lines = ["# 인덱스 측정 2 — 유형 필터 × HNSW 반복 스캔", "",
+                     "> `storysearcher index-check --filters --yes` 자동 생성 (D-051). 질의셋 v1 50개(한국어는 ko-en-v1 번역), "
+                     f"k={k}, 비교 기준은 같은 필터의 정확 검색", "",
+                     "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+            lines += ["| " + " | ".join(str(r[c]) for c in cols) + " |" for r in rows]
+            lines += ["", "## 정확 검색보다 결과를 적게 낸 질의", ""]
+            lines += [f"- {r['필터']} / {r['모드']}: {', '.join(r['적게 낸 질의 ID']) or '없음'}" for r in rows]
+            out = Path("_docs/eval/runs/index_filter_check.md")
+            (ROOT / out).write_text("\n".join(lines) + "\n", encoding="utf-8")
+            for r in rows:
+                typer.echo(json.dumps({c: r[c] for c in cols}, ensure_ascii=False))
+            typer.echo(f"보고서 저장: {out}")
+    except NotImplementedError:
+        typer.echo("compare_topk가 아직 구현되지 않았다 (storysearcher/search/compare.py, 사용자 직접 작성)")
+        raise typer.Exit(1)
 
 @app.callback()
 def main() -> None:

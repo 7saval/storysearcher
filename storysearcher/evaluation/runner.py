@@ -24,12 +24,16 @@ STRATEGY_TRANSLATED = "baseline_vector+translate_ko_en"
 # D-049 chunking 실험: 조각 벡터로 검색, 작품 점수 = 가장 가까운 조각. 번역을 쓰면 뒤에 "+translate_ko_en"을 붙인다
 STRATEGY_CHUNK = "chunk_max_vector"
 TRANSLATE_SUFFIX = "+translate_ko_en"
+# D-051 인덱스 측정: 검색 방식은 같고 근사 검색(HNSW)을 쓴다. 전략 이름 끝에 붙인다
+HNSW_SUFFIX = "+hnsw"
 
 
 @dataclass
 class RunOutput:
     results: dict[str, list[vs.Hit]] = field(default_factory=dict)  # 질의 ID → 순위대로
     query_tokens: int = 0
+    # D-051: HNSW로 실행할 때, 같은 질의 벡터로 낸 정확 검색 결과(작품 id 순위대로). 인덱스 효과만 떼어 보려는 것
+    exact_shadow: dict[str, list[int]] = field(default_factory=dict)
 
 
 def git_state() -> tuple[str | None, bool | None]:
@@ -44,14 +48,20 @@ def git_state() -> tuple[str | None, bool | None]:
 
 
 def run_baseline(session, queries: list[EvalQuery], embed_fn: EmbedFn | None, model: str, dim: int, k: int = 10,
-                 count_tokens: Callable[[str], int] | None = None, target: str = "work") -> RunOutput:
+                 count_tokens: Callable[[str], int] | None = None, target: str = "work",
+                 mode: vs.IndexMode = vs.EXACT) -> RunOutput:
     """질의를 모두 검색한다. 작품 질의는 resolve로 content_id가 채워져 있어야 한다.
 
     target="work": 작품 벡터 검색(Baseline). target="chunk": 조각 검색(D-049). 질의 쪽 벡터는 두 경우 모두 같다
     (자연어 질의는 질의 문장 임베딩, 작품 질의는 그 작품의 작품 벡터). 바뀌는 것은 검색 대상뿐이다.
+
+    mode: 작품 벡터 검색의 인덱스 모드(D-051). hnsw이면 같은 질의 벡터로 정확 검색도 함께 돌려 exact_shadow에 남긴다.
+    질의 문장 임베딩은 호출할 때마다 아주 조금 달라질 수 있어, 다른 실행과 비교하면 인덱스 효과와 섞이기 때문이다.
     """
     if target not in ("work", "chunk"):
         raise ValueError(f"알 수 없는 검색 대상: {target}")
+    if target == "chunk" and mode.kind != "exact":
+        raise ValueError("조각 검색에는 인덱스가 없다 (D-051: HNSW는 작품 벡터에만)")
     by_vec = vs.search_by_vector if target == "work" else vs.search_chunks_by_vector
     by_work = vs.search_by_work if target == "work" else vs.search_chunks_by_work
     out = RunOutput()
@@ -65,13 +75,21 @@ def run_baseline(session, queries: list[EvalQuery], embed_fn: EmbedFn | None, mo
         qvec = {q.id: v for q, v in zip(texts, vecs)}
         if count_tokens:
             out.query_tokens = sum(count_tokens(q.text) for q in texts)
+    kw = {"mode": mode} if target == "work" else {}
     for q in queries:
         if q.kind == "work":
             if q.content_id is None:
                 raise ValueError(f"{q.id}: content_id가 없다 (resolve 먼저)")
-            out.results[q.id] = by_work(session, q.content_id, model, dim, k)
+            vec, ex = vs.stored_vector(session, q.content_id, model), [q.content_id]
+            if vec is None:
+                raise LookupError(f"작품 {q.content_id}의 {model} 작품 벡터가 없다 (embed 먼저)")
+            out.results[q.id] = by_work(session, q.content_id, model, dim, k, **kw)
         else:
-            out.results[q.id] = by_vec(session, qvec[q.id], model, dim, k)
+            vec, ex = qvec[q.id], []
+            out.results[q.id] = by_vec(session, vec, model, dim, k, **kw)
+        if mode.kind != "exact":
+            out.exact_shadow[q.id] = [h.content_id for h in vs.search_by_vector(session, vec, model, dim, k,
+                                                                                exclude_ids=ex, mode=vs.EXACT)]
     return out
 
 
