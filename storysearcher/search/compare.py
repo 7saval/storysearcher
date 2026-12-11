@@ -50,10 +50,39 @@ def compare_topk(exact: Sequence[int], approx: Sequence[int], k: int = 10) -> To
     """
     # 힌트(순서대로 써도 되고 바꿔도 된다)
     # 0. k를 검사한다
+    if k < 1:
+        raise ValueError("k는 양수여야 한다.")
     # 1. 두 목록을 앞 k개로 자른다
+    exact_k = list(exact[:k])
+    approx_k = list(approx[:k])
     # 2. 잘린 목록 안의 중복을 검사한다 (set으로 바꾼 길이와 비교)
+    set_ek = set(exact_k)
+    set_ak = set(approx_k)
+    if len(exact_k) != len(set_ek):
+        raise ValueError("exact 앞 k개 안에 같은 id가 중복돼 있어 순위를 정할 수 없다.")
+
+    if len(approx_k) != len(set_ak):
+        raise ValueError("approx 앞 k개 안에 같은 id가 중복돼 있어 순위를 정할 수 없다.")
     # 3. 둘 다 있는 id(교집합)로 recall을 계산한다
+    if len(exact_k) == 0:
+        recall = None
+    else:
+        recall = len(set_ek & set_ak) / len(exact_k)
     # 4. missed / added를 각 목록의 순서대로 만든다
+    missed = [work_id for work_id in exact_k if work_id not in set_ak]
+    added = [work_id for work_id in approx_k if work_id not in set_ek]
     # 5. 둘 다 있는 id마다 순위(1부터)를 비교해 moved를 만든다
+    exac_rank = {work_id: rank for rank, work_id in enumerate(exact_k, start=1)}
+    appr_rank = {work_id: rank for rank, work_id in enumerate(approx_k, start=1)}
+    moved = {
+      work_id: (exac_rank[work_id], appr_rank[work_id]) 
+      for work_id in exact_k 
+      if work_id in set_ak and exac_rank[work_id] != appr_rank[work_id]}
     # 6. same을 구해 TopkDiff로 돌려준다
-    raise NotImplementedError("compare_topk는 직접 작성 항목이다 (D-051)")
+    return TopkDiff(
+      recall=recall, 
+      missed=missed, 
+      added=added, 
+      moved=moved, 
+      same=(exact_k == approx_k)
+    )
