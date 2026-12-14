@@ -5,3 +5,7 @@ poc/data/wiki_raw/
 poc/data/namu_raw/
 data/
 _docs/eval/scoring/
+
+# 이 PC 전용 환경 설정(가상환경 경로). 비밀값은 없지만 PC마다 다르다
+env.sh
+env.ps1
