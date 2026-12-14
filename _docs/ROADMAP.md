@@ -17,6 +17,7 @@
 - **축소 순서(초과 시)**: ① LLM 재순위·일괄 호출 비교 → ② LLM-as-judge → ③ 로컬 임베딩 비교 → ④ chunking 실험 → ⑤ Phase 4 전체 이월. Phase 0~3 핵심(Baseline, 특징 추출, Hybrid, Reranking)은 지킨다.
 - 구현 시작 조건: 사용자의 기획 최종 확인.
 - 시작 전 확인: OpenAI·Anthropic API 키 보유 (OPEN_QUESTIONS).
+- Phase 3 착수 시: LLM 호출부의 공급자 선택식(Gemini 무료 키 추가)을 Query Analyzer 설계와 함께 구현한다. 순서는 D-054의 구현 계획을 따른다.
 
 ## 3. Phase별 학습 단위
 
