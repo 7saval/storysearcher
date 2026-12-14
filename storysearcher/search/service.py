@@ -30,6 +30,7 @@ TranslateFn = Callable[[str], str]   # 한국어 질의 → 영어 질의 (evalu
 
 SERVICE_MODEL = vs.HNSW_MODEL     # 서비스 검색 모델. HNSW 인덱스가 걸린 모델과 같다(D-051)
 STRATEGY = "baseline"
+SLOW_TRANSLATE_MS = 5000          # 번역이 이보다 오래 걸리면 경고 로그(보통 1초 안팎. 첫 호출·재시도·API 지연 원인 추적용)
 PRICE_PER_M = 0.02                # USD/100만 토큰. D-012의 2026-11-27 확인 단가(CLI 기본값과 같음)
 _HANGUL = re.compile("[ㄱ-ㅎㅏ-ㅣ가-힣]")
 
@@ -153,6 +154,8 @@ def search_text(session, query: str, *, embed_fn: EmbedFn, k: int = 10, types: S
             log.error("질의 번역 실패: %s", type(e).__name__)   # 종류만 남긴다(키·응답 원문이 섞일 수 있음)
             raise TranslationFailed(type(e).__name__) from e
         translate_ms = _ms(t0)
+        if translate_ms > SLOW_TRANSLATE_MS:
+            log.warning("질의 번역이 느렸다: %.1f초 (서버 시작 후 첫 번역이면 import·연결 비용이 섞였을 수 있다)", translate_ms / 1000)
     text_to_embed = translated if translated is not None else query
     t0 = time.perf_counter()
     try:

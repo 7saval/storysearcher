@@ -43,11 +43,14 @@ def prompt_sha256() -> str:
     return hashlib.sha256(f"{PROMPT_VERSION}\n{SYSTEM_PROMPT}".encode("utf-8")).hexdigest()
 
 
-def claude_translator(model: str = DEFAULT_MODEL) -> TranslateFn:
+def claude_translator(model: str = DEFAULT_MODEL, *, timeout=None, max_retries: int | None = None) -> TranslateFn:
     """Claude로 질의 하나를 번역하는 함수를 만든다. 키는 get_settings().anthropic_api_key (출력하지 않는다).
 
     Haiku 5.5는 temperature 등 샘플링 값을 받지 않는다(기본값 외 400). 짧은 번역이라 effort는 low.
-    SDK가 429·5xx·연결 오류를 자동 재시도한다(기본 2회).
+    SDK가 429·5xx·연결 오류를 자동 재시도한다(기본 2회, 응답 대기 600초).
+
+    timeout, max_retries: 주면 SDK 기본값 대신 쓴다(검색 API가 사용자를 오래 기다리게 하지 않으려고 줄인다).
+    주지 않으면 SDK 기본값 그대로라 평가용 eval-translate는 달라지지 않는다.
     """
     import anthropic
 
@@ -56,7 +59,8 @@ def claude_translator(model: str = DEFAULT_MODEL) -> TranslateFn:
     key = get_settings().anthropic_api_key
     if not key:
         raise RuntimeError("ANTHROPIC_API_KEY가 없습니다. 루트 .env에 넣으세요")
-    client = anthropic.Anthropic(api_key=key)
+    opts = {k: v for k, v in (("timeout", timeout), ("max_retries", max_retries)) if v is not None}
+    client = anthropic.Anthropic(api_key=key, **opts)
 
     def translate(text: str) -> str:
         resp = client.messages.create(
