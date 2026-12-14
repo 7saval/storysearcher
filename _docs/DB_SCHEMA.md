@@ -241,13 +241,13 @@ Alembic이 "DB 구조가 어느 버전까지 적용됐는지" 적어 두는 1행
 | query | text | ✔ | | 사용자가 넣은 질의(작품 기반이면 기준 작품 제목) |
 | mode | varchar(16) | ✔ | | nl(자연어) / similar(작품 기반) (CHECK) |
 | content_id | bigint | | | **FK** → contents.id, similar의 기준 작품. 작품 삭제 시 NULL. *DATA_MODEL 초안에 없던 추가* |
-| translated_query | text | | | 한국어 질의를 번역한 영어 문장(번역했을 때만, 4단계). *추가* |
+| translated_query | text | | | 한국어 질의를 번역한 영어 문장(한글이 있어 번역했을 때만). `query`는 사용자가 넣은 원문 그대로. *추가* |
 | strategy | varchar(64) | ✔ | | 예: baseline |
 | params | jsonb | ✔ | `{}` | k, types, 인덱스 모드(exact/hnsw, ef_search, iterative_scan) |
-| model_versions | jsonb | ✔ | `{}` | 임베딩 모델, 번역 모델·프롬프트 버전, `git_dirty`(커밋하지 않은 변경이 있었는가, 못 구하면 null) |
+| model_versions | jsonb | ✔ | `{}` | `embedding`(임베딩 모델), `translation`(번역했을 때만: model, prompt_version, prompt_sha256), `git_dirty`(커밋하지 않은 변경이 있었는가, 못 구하면 null) |
 | timings | jsonb | ✔ | `{}` | translate_ms, embed_ms, search_ms, total_ms. 초안의 `latency`를 구간별로 펼친 것 |
-| tokens | int | ✔ | 0 | 질의 임베딩·번역에 쓴 토큰 |
-| cost_usd | float | ✔ | 0 | 추정 비용(USD) |
+| tokens | int | ✔ | 0 | 질의 **임베딩**에 쓴 토큰(번역했으면 번역문 기준). 번역(LLM) 토큰은 사용량을 받을 수 없어 집계하지 않는다 |
+| cost_usd | float | ✔ | 0 | 임베딩 추정 비용(USD, D-012 단가). **번역 비용은 포함하지 않는다** |
 | git_commit | varchar(40) | | | 이 코드로 돌렸다는 표시(evaluation_runs와 같은 방식). *추가*. **서버를 시작한 시점**의 HEAD라서, 서버를 켠 채 코드를 고치거나 커밋 전 코드로 돌리면 실제 코드와 다르다. 그 여부는 `model_versions.git_dirty`로 가늠한다(시작 시점 값) |
 | created_at | timestamptz | ✔ | now() | 인덱스 있음(최근 기록 조회) |
 

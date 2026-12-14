@@ -100,6 +100,10 @@ def api(monkeypatch, work):
     _, vec = work
     app.dependency_overrides[deps.get_embed_fn] = lambda: (lambda texts: [vec for _ in texts])
     app.dependency_overrides[deps.get_count_tokens] = lambda: (lambda t: 3)
+
+    def must_not_translate(text):
+        raise AssertionError(f"영어 질의에서 번역기를 불렀다: {text!r}")
+    app.dependency_overrides[deps.get_translate_fn] = lambda: must_not_translate
     created: list[str] = []
     client = TestClient(app, headers=HEADERS)
 
@@ -119,7 +123,7 @@ def api(monkeypatch, work):
 
 def _session_row(sid):
     with session_scope() as s:
-        row = s.execute(text("""SELECT mode, content_id, query, tokens, cost_usd, timings, params, model_versions, git_commit,
+        row = s.execute(text("""SELECT mode, content_id, query, translated_query, tokens, cost_usd, timings, params, model_versions, git_commit,
                                        (SELECT count(*) FROM search_results r WHERE r.session_id = ss.id) AS n
                                 FROM search_sessions ss WHERE id = :i"""), {"i": uuid.UUID(sid)}).one_or_none()
     return row
@@ -152,13 +156,90 @@ def test_search_type_filter(api):
     assert res.json()["results"] and all(x["type"] == "book" for x in res.json()["results"])
 
 
-def test_search_rejects_korean_for_now_and_logs_nothing(api):
+def test_korean_query_is_translated_then_embedded_and_logged(api, work):
+    cid, vec = work
+    embedded, asked = [], []
+
+    def fake_embed(texts):
+        embedded.extend(texts)
+        return [vec for _ in texts]
+
+    def fake_translate(t):
+        asked.append(t)
+        return "A detective loses his family and hunts the criminals"
+    app.dependency_overrides[deps.get_embed_fn] = lambda: fake_embed
+    app.dependency_overrides[deps.get_translate_fn] = lambda: fake_translate
+    app.dependency_overrides[deps.get_count_tokens] = lambda: len     # 토큰 수 = 글자 수로 가짜. 어떤 글을 셌는지 구분하려는 것
+    res = api.track(api.post("/search", json={"query": "가족을 잃은 형사의 복수", "k": 3}))
+    assert res.status_code == 200
+    body = res.json()
+    en = "A detective loses his family and hunts the criminals"
+    assert asked == ["가족을 잃은 형사의 복수"]
+    assert embedded == [en]                                           # 임베딩에는 번역문이 들어간다
+    assert body["translated_query"] == en and body["results"][0]["content_id"] == cid
+    assert body["timings"]["translate_ms"] is not None and body["timings"]["embed_ms"] is not None
+    row = _session_row(body["session_id"])
+    assert row.query == "가족을 잃은 형사의 복수" and row.translated_query == en   # 원문과 번역문 둘 다 남는다
+    assert row.tokens == len(en)                                      # 비용·토큰은 실제 임베딩한 번역문 기준
+    assert row.model_versions["translation"]["prompt_version"] == "ko-en-v1"
+    assert row.model_versions["translation"]["model"] and row.model_versions["translation"]["prompt_sha256"]
+    assert row.timings["translate_ms"] is not None
+
+
+def test_english_query_never_calls_the_translator(api):
+    # api fixture의 기본 번역기는 불리면 AssertionError를 낸다 → 200이면 불리지 않은 것
+    res = api.track(api.post("/search", json={"query": "pytest-api a quiet story", "k": 3}))
+    assert res.status_code == 200 and res.json()["translated_query"] is None
+
+
+@pytest.mark.parametrize("q", ["ㅋㅋ", "Parasite 기생충 같은 영화", "형사"])
+def test_any_hangul_triggers_translation(api, q):
+    app.dependency_overrides[deps.get_translate_fn] = lambda: (lambda t: "english query")
+    res = api.track(api.post("/search", json={"query": q, "k": 3}))
+    assert res.status_code == 200 and res.json()["translated_query"] == "english query"
+
+
+def test_translation_failure_is_502_without_leaking_details_and_logs_nothing(api):
+    def boom(t):
+        raise RuntimeError("x-api-key: sk-ant-secret-999")
+    app.dependency_overrides[deps.get_translate_fn] = lambda: boom
     with session_scope() as s:
         before = s.execute(text("SELECT count(*) FROM search_sessions")).scalar()
     res = api.post("/search", json={"query": "가족을 잃은 형사의 복수"})
-    assert res.status_code == 422 and "한국어" in res.json()["detail"]
+    assert res.status_code == 502 and "번역" in res.json()["detail"]
+    assert "secret" not in res.text and "sk-ant" not in res.text
     with session_scope() as s:
         assert s.execute(text("SELECT count(*) FROM search_sessions")).scalar() == before
+
+
+def test_translation_cache_calls_translator_once_per_text(monkeypatch):
+    calls = []
+    monkeypatch.setattr(deps, "_translator", lambda: (lambda t: calls.append(t) or "english"))
+    deps._translate_cached.cache_clear()
+    try:
+        fn = deps.get_translate_fn()
+        assert [fn("형사"), fn("형사"), fn("복수")] == ["english"] * 3
+        assert calls == ["형사", "복수"]                               # 같은 질의는 한 번만 번역한다
+    finally:
+        deps._translate_cached.cache_clear()
+
+
+def test_translation_failure_is_not_cached(monkeypatch):
+    state = {"n": 0}
+
+    def flaky(t):
+        state["n"] += 1
+        if state["n"] == 1:
+            raise RuntimeError("temporary")
+        return "english"
+    monkeypatch.setattr(deps, "_translator", lambda: flaky)
+    deps._translate_cached.cache_clear()
+    try:
+        with pytest.raises(RuntimeError):
+            deps._translate_cached("형사")
+        assert deps._translate_cached("형사") == "english"            # 실패는 캐시되지 않아 다시 시도된다
+    finally:
+        deps._translate_cached.cache_clear()
 
 
 @pytest.mark.parametrize("body", [{"query": ""}, {"query": "a", "k": 0}, {"query": "a", "k": 51},

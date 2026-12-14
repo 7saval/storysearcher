@@ -5,6 +5,7 @@ PD 비유: 접수창구 앞의 출입증 확인. 업무 담당자(라우트 함�
 """
 import secrets
 from collections.abc import Iterator
+from functools import lru_cache
 
 from fastapi import Depends, HTTPException
 from fastapi.security import APIKeyHeader
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from storysearcher.config import get_settings
 from storysearcher.db import session_scope
 from storysearcher.embedding import registry
+from storysearcher.evaluation import translate as TR
 from storysearcher.search import service
 
 # auto_error=False: 헤더가 없을 때 FastAPI 기본 오류(403)가 아니라 아래에서 직접 401로 답한다.
@@ -50,3 +52,23 @@ def get_embed_fn() -> service.EmbedFn:
 def get_count_tokens() -> service.CountTokens:
     """질의 토큰 수 세기(비용 추정용). 테스트에서 가짜로 바꿀 수 있게 의존성으로 뺐다."""
     return service.token_counter()
+
+
+@lru_cache
+def _translator() -> service.TranslateFn:
+    """번역기를 처음 필요할 때 한 번만 만든다(Anthropic 클라이언트 생성). 영어 질의만 오면 만들지 않는다."""
+    return TR.claude_translator()
+
+
+@lru_cache(maxsize=256)
+def _translate_cached(text: str) -> str:
+    """같은 한국어 질의는 번역을 다시 부르지 않는다(비용 절약, 같은 질의가 같은 번역을 받는다).
+
+    서버가 켜져 있는 동안만 유지되는 메모리 캐시다. 실패(예외)는 캐시되지 않아 다음 요청에서 다시 시도한다.
+    """
+    return _translator()(text)
+
+
+def get_translate_fn() -> service.TranslateFn:
+    """한국어 질의 번역 함수. 테스트에서 가짜(외부 호출 없음)로 바꿀 수 있게 의존성으로 뺐다."""
+    return _translate_cached

@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from storysearcher.api.deps import get_count_tokens, get_embed_fn, get_session, require_api_key
+from storysearcher.api.deps import get_count_tokens, get_embed_fn, get_session, get_translate_fn, require_api_key
 from storysearcher.api.schemas import (
     ContentDetail, ContentType, SearchRequest, SearchResponse, SearchResultItem, SourceInfo, Timings,
 )
@@ -31,22 +31,23 @@ def _response(session: Session, outcome: service.SearchOutcome) -> SearchRespons
                                         year=d.year, score=round(h.similarity, 6), sources=_sources(d.sources)))
     # 기록은 응답을 만든 뒤 따로 저장한다. 실패하면 session_id만 None이고 결과는 그대로 나간다
     return SearchResponse(session_id=service.log_search(outcome), index=outcome.index, results=results,
-                          timings=Timings(**outcome.timings))
+                          timings=Timings(**outcome.timings), translated_query=outcome.translated_query)
 
 
 @router.post("/search", response_model=SearchResponse, tags=["search"],
              responses={401: {"description": "API 키 없음/틀림"}, 422: {"description": "입력 규칙 위반"},
-                        502: {"description": "임베딩 서비스 호출 실패"}, 503: {"description": "HNSW 인덱스 없음 등"}})
+                        502: {"description": "번역 또는 임베딩 서비스 호출 실패"}, 503: {"description": "HNSW 인덱스 없음 등"}})
 def search(req: SearchRequest, session: Session = Depends(get_session), embed_fn: service.EmbedFn = Depends(get_embed_fn),
-           count_tokens: service.CountTokens = Depends(get_count_tokens)) -> SearchResponse:
-    """자연어 질의로 비슷한 작품 k개를 찾는다. 현재는 영어 질의만 받는다(한국어 번역은 4단계)."""
-    if service.contains_hangul(req.query):
-        raise HTTPException(status_code=422, detail="한국어 질의는 아직 지원하지 않는다(번역 연결 예정). 영어로 입력한다")
+           count_tokens: service.CountTokens = Depends(get_count_tokens),
+           translate_fn: service.TranslateFn = Depends(get_translate_fn)) -> SearchResponse:
+    """자연어 질의로 비슷한 작품 k개를 찾는다. 한국어 질의는 영어로 번역해서 검색하고, 번역문을 `translated_query`로 알려 준다."""
     try:
         outcome = service.search_text(session, req.query, embed_fn=embed_fn, k=req.k, types=req.types,
-                                      index=req.index, count_tokens=count_tokens)
+                                      index=req.index, count_tokens=count_tokens, translate_fn=translate_fn)
     except service.IndexUnavailable:
         raise HTTPException(status_code=503, detail="HNSW 인덱스가 없다. index=exact로 요청한다")
+    except service.TranslationFailed:
+        raise HTTPException(status_code=502, detail="질의 번역 서비스 호출에 실패했다")
     except service.EmbeddingFailed:
         raise HTTPException(status_code=502, detail="질의 임베딩 서비스 호출에 실패했다")
     return _response(session, outcome)

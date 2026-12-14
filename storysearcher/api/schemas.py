@@ -13,7 +13,7 @@ ContentType = Literal["movie", "series", "book"]  # search/vector.py의 TYPES와
 
 class SearchRequest(BaseModel):
     """POST /search 요청."""
-    query: str = Field(min_length=1, max_length=500, description="자연어 질의 (한국어는 4단계에서 번역 연결)")
+    query: str = Field(min_length=1, max_length=500, description="자연어 질의. 한국어는 영어로 번역해 검색한다(D-043)")
     types: list[ContentType] | None = Field(None, description="결과 유형 제한. 생략하면 전체")
     k: int = Field(10, ge=1, le=50, description="결과 수")
     # Phase 3~4에서 hybrid, hybrid_rerank, explain이 붙을 자리. 지금은 baseline만 받는다
@@ -49,7 +49,8 @@ class Timings(BaseModel):
 
 class SearchResponse(BaseModel):
     """POST /search, GET /contents/{id}/similar 응답."""
-    session_id: str | None = None  # search_sessions 기록(2단계) 전까지는 None
+    session_id: str | None = None  # 기록 저장에 실패하면 None(결과는 그대로 나간다)
+    translated_query: str | None = None  # 한국어 질의를 번역해 검색했을 때만. 실제로 임베딩한 영어 문장
     index: Literal["exact", "hnsw"]
     results: list[SearchResultItem]
     timings: Timings

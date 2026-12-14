@@ -19,12 +19,14 @@ from sqlalchemy import select
 
 from storysearcher.db import Content, ContentSource, SearchResult, SearchSession, session_scope
 from storysearcher.embedding import registry
+from storysearcher.evaluation import translate as TR
 from storysearcher.search import vector as vs
 
 log = logging.getLogger(__name__)
 
 EmbedFn = Callable[[list[str]], list[list[float]]]
 CountTokens = Callable[[str], int]
+TranslateFn = Callable[[str], str]   # 한국어 질의 → 영어 질의 (evaluation/translate.py의 TranslateFn과 같은 모양)
 
 SERVICE_MODEL = vs.HNSW_MODEL     # 서비스 검색 모델. HNSW 인덱스가 걸린 모델과 같다(D-051)
 STRATEGY = "baseline"
@@ -42,6 +44,10 @@ class EmbeddingMissing(LookupError):
 
 class IndexUnavailable(RuntimeError):
     """hnsw를 요청했는데 인덱스가 DB에 없다(alembic upgrade head 필요)."""
+
+
+class TranslationFailed(RuntimeError):
+    """한국어 질의 번역 호출이 실패했다(키 없음 포함). 원인 상세는 밖으로 내보내지 않는다."""
 
 
 class EmbeddingFailed(RuntimeError):
@@ -124,26 +130,50 @@ def _params(k: int, types: Sequence[str] | None, mode: vs.IndexMode) -> dict:
 
 
 def search_text(session, query: str, *, embed_fn: EmbedFn, k: int = 10, types: Sequence[str] | None = None,
-                index: str = "exact", count_tokens: Callable[[str], int] | None = None) -> SearchOutcome:
-    """자연어 질의 검색(시나리오 A). 질의 글을 임베딩해 가장 가까운 작품 k개를 찾는다."""
+                index: str = "exact", count_tokens: Callable[[str], int] | None = None,
+                translate_fn: TranslateFn | None = None) -> SearchOutcome:
+    """자연어 질의 검색(시나리오 A). 질의 글을 임베딩해 가장 가까운 작품 k개를 찾는다.
+
+    질의에 한글이 있으면 먼저 영어로 번역한 뒤 임베딩한다(D-043: 번역으로 한국어 질의 nDCG 0.348 → 0.771).
+    영어 질의는 번역기를 부르지 않는다. 번역 비용(LLM)은 사용량을 받을 수 없어 cost_usd에 넣지 않는다.
+    """
     mode = index_mode_for(index)
     _check_index(session, mode)
     dim = registry.dimension(SERVICE_MODEL)
     t_all = time.perf_counter()
+    translated: str | None = None
+    translate_ms: float | None = None
+    if contains_hangul(query):
+        if translate_fn is None:
+            raise TranslationFailed("번역기가 없다")
+        t0 = time.perf_counter()
+        try:
+            translated = translate_fn(query)
+        except Exception as e:
+            log.error("질의 번역 실패: %s", type(e).__name__)   # 종류만 남긴다(키·응답 원문이 섞일 수 있음)
+            raise TranslationFailed(type(e).__name__) from e
+        translate_ms = _ms(t0)
+    text_to_embed = translated if translated is not None else query
     t0 = time.perf_counter()
     try:
-        [vec] = embed_fn([query])
+        [vec] = embed_fn([text_to_embed])
     except Exception as e:
         # 키·주소가 섞일 수 있는 원문은 버리고 예외 종류만 남긴다
+        log.error("질의 임베딩 실패: %s", type(e).__name__)
         raise EmbeddingFailed(type(e).__name__) from e
     embed_ms = _ms(t0)
     t0 = time.perf_counter()
     hits = vs.search_by_vector(session, vec, SERVICE_MODEL, dim, k, list(types) if types else None, mode=mode)
     search_ms = _ms(t0)
-    tokens = count_tokens(query) if count_tokens else 0
+    tokens = count_tokens(text_to_embed) if count_tokens else 0   # 임베딩에 실제로 들어간 글(번역문)의 토큰
+    versions: dict = {"embedding": SERVICE_MODEL}
+    if translated is not None:
+        versions["translation"] = {"model": TR.DEFAULT_MODEL, "prompt_version": TR.PROMPT_VERSION,
+                                   "prompt_sha256": TR.prompt_sha256()}
     return SearchOutcome(
         query=query, mode="nl", hits=hits, params=_params(k, types, mode), index=mode.kind,
-        timings={"translate_ms": None, "embed_ms": embed_ms, "search_ms": search_ms, "total_ms": _ms(t_all)},
+        translated_query=translated, model_versions=versions,
+        timings={"translate_ms": translate_ms, "embed_ms": embed_ms, "search_ms": search_ms, "total_ms": _ms(t_all)},
         tokens=tokens, cost_usd=tokens / 1e6 * PRICE_PER_M)
 
 
