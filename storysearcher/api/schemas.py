@@ -54,6 +54,17 @@ class SearchResponse(BaseModel):
     timings: Timings
 
 
+class ContentDetail(BaseModel):
+    """GET /contents/{id} 응답. 줄거리 원문은 넣지 않는다(응답이 무거워지고 라이선스 표기 부담이 커서)."""
+    content_id: int
+    title: str
+    title_ko: str | None = None
+    type: ContentType
+    year: int | None = None
+    countries: list[str] = []
+    sources: list[SourceInfo] = []
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok"]
     db: Literal["ok"]

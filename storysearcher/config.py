@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # Phase 2 질의 번역 실험(Q-207 실험 A) LLM 키 (루트 .env의 ANTHROPIC_API_KEY). 값은 코드·로그에 출력하지 않는다
     anthropic_api_key: str = ""
 
+    # 검색 API(우리 서버) 출입 키. 외부 서비스 키가 아니라 직접 정하는 비밀번호다(루트 .env의 SEARCH_API_KEY).
+    # 비어 있으면 보호된 경로를 모두 거부한다(fail-closed). 값은 코드·로그에 출력하지 않는다
+    search_api_key: str = ""
+
     @property
     def user_agent(self) -> str:
         if not self.wiki_contact:

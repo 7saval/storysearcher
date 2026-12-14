@@ -1,15 +1,19 @@
 """FastAPI 앱. 실행: uv run uvicorn storysearcher.api.app:app --reload  → 브라우저에서 /docs (Swagger)
 
-1단계: /health만 있다. 검색 경로는 3단계에서 router로 붙인다.
+/health는 인증 없이 열려 있고, routes.py의 검색 경로는 X-API-Key가 필요하다.
 """
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 
+from storysearcher.api.routes import router
 from storysearcher.api.schemas import HealthResponse
 from storysearcher.db import session_scope
 
 app = FastAPI(title="StorySearcher API", version="0.1.0",
               description="줄거리 의미 유사도 기반 영화·드라마·도서 검색 (Phase 2, 정확 검색 기본)")
+
+
+app.include_router(router)  # 검색·작품 경로(인증 필요)를 앱에 꽂는다
 
 
 # def (async 아님): DB 드라이버(psycopg 동기)를 쓰므로 FastAPI가 이 함수를 별도 스레드에서 돌린다.
