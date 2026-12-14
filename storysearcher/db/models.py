@@ -1,13 +1,14 @@
 """Phase 1 테이블: contents, content_sources, ingestion_jobs (DATA_MODEL.md §1, D-014).
-Phase 2 테이블: content_embeddings(D-035), evaluation_runs·evaluation_results(D-040).
+Phase 2 테이블: content_embeddings(D-035), evaluation_runs·evaluation_results(D-040), search_sessions·search_results(검색 API 기록, D-023).
 
-나머지 테이블(content_features, search_*)은 해당 Phase에서 추가한다.
+나머지 테이블(content_features)은 해당 Phase에서 추가한다.
 평가 질의는 _docs/eval/queries_v1.md, 라벨은 _docs/eval/labels_v1.csv가 원본이라 표로 두지 않는다(D-040).
 """
+import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func,
+    BigInteger, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid, func,
 )
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -157,3 +158,47 @@ class IngestionJob(Base):
     error: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+SEARCH_MODES = ("nl", "similar")  # nl=자연어 질의, similar=작품 기반 유사 검색
+
+
+class SearchSession(Base):
+    """검색 API 요청 1건의 기록 (D-023 재현성). 무슨 질의를 어떤 설정으로 돌렸고 구간별로 얼마나 걸렸는지 남긴다."""
+    __tablename__ = "search_sessions"
+    __table_args__ = (CheckConstraint(f"mode IN {SEARCH_MODES}", name="mode"),)
+
+    # 응답의 session_id로 나간다. 번호 순서를 짐작할 수 없게 UUID를 쓴다(DB가 만든다)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=func.gen_random_uuid())
+    query: Mapped[str] = mapped_column(Text)                         # 사용자가 넣은 질의(작품 기반이면 기준 작품 제목)
+    mode: Mapped[str] = mapped_column(String(16))                    # nl / similar
+    content_id: Mapped[int | None] = mapped_column(ForeignKey("contents.id", ondelete="SET NULL"))  # similar의 기준 작품
+    translated_query: Mapped[str | None] = mapped_column(Text)      # 한국어 질의를 번역한 영어 문장(번역했을 때만)
+    strategy: Mapped[str] = mapped_column(String(64))                # 예: baseline
+    params: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # k, types, 인덱스 모드(exact/hnsw, ef_search, iterative_scan)
+    model_versions: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # 임베딩 모델, 번역 모델·프롬프트 버전
+    timings: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # translate_ms, embed_ms, search_ms, total_ms (측정 3 입력)
+    tokens: Mapped[int] = mapped_column(Integer, server_default="0")  # 질의 임베딩·번역에 쓴 토큰
+    cost_usd: Mapped[float] = mapped_column(Float, server_default="0")  # 추정 비용
+    git_commit: Mapped[str | None] = mapped_column(String(40))       # 이 코드로 돌렸다는 표시(evaluation_runs와 같은 방식)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    results: Mapped[list["SearchResult"]] = relationship(back_populates="session", cascade="all, delete-orphan")
+
+
+class SearchResult(Base):
+    """검색 1건에서 결과 1줄(순위·작품·점수). stage_scores는 Phase 3 하이브리드의 단계별 점수 자리."""
+    __tablename__ = "search_results"
+    __table_args__ = (
+        UniqueConstraint("session_id", "rank", name="uq_search_results_key"),
+        CheckConstraint("rank >= 1", name="rank_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("search_sessions.id", ondelete="CASCADE"))
+    rank: Mapped[int] = mapped_column(Integer)                       # 1부터
+    content_id: Mapped[int] = mapped_column(ForeignKey("contents.id", ondelete="CASCADE"), index=True)
+    score: Mapped[float] = mapped_column(Float)                      # 코사인 유사도(1 − 거리)
+    stage_scores: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # Phase 3부터 단계별 점수. 지금은 비어 있다
+
+    session: Mapped[SearchSession] = relationship(back_populates="results")
