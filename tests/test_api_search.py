@@ -119,7 +119,7 @@ def api(monkeypatch, work):
 
 def _session_row(sid):
     with session_scope() as s:
-        row = s.execute(text("""SELECT mode, content_id, query, tokens, cost_usd, timings, params, model_versions,
+        row = s.execute(text("""SELECT mode, content_id, query, tokens, cost_usd, timings, params, model_versions, git_commit,
                                        (SELECT count(*) FROM search_results r WHERE r.session_id = ss.id) AS n
                                 FROM search_sessions ss WHERE id = :i"""), {"i": uuid.UUID(sid)}).one_or_none()
     return row
@@ -135,12 +135,14 @@ def test_search_returns_ranked_results_and_logs_the_request(api, work):
     assert r[0]["content_id"] == cid and r[0]["score"] > 0.999            # 질의 벡터 = 그 작품 벡터이므로 1위는 자기 자신
     assert [x["score"] for x in r] == sorted((x["score"] for x in r), reverse=True)
     assert all(x["type"] in ("movie", "series", "book") and "sources" in x for x in r)
-    assert body["timings"]["embed_ms"] is not None and body["timings"]["translate_ms"] is None
+    t = body["timings"]
+    assert t["embed_ms"] is not None and t["translate_ms"] is None
+    assert t["total_ms"] >= t["embed_ms"] + t["search_ms"] - 0.1        # 응답에도 전체 시간이 나간다(반올림 오차만 허용)
     row = _session_row(body["session_id"])
     assert row.mode == "nl" and row.content_id is None and row.n == 5
     assert row.tokens == 3 and row.cost_usd == pytest.approx(3 / 1e6 * service.PRICE_PER_M)
     assert row.params["index"] == {"kind": "exact"} and row.params["k"] == 5
-    assert row.model_versions == {"embedding": service.SERVICE_MODEL}
+    assert row.model_versions["embedding"] == service.SERVICE_MODEL and "git_dirty" in row.model_versions
     assert set(row.timings) == {"translate_ms", "embed_ms", "search_ms", "total_ms"}
 
 
@@ -183,6 +185,15 @@ def test_search_still_answers_when_logging_fails(api, monkeypatch):
     assert res.json()["session_id"] is None and len(res.json()["results"]) == 3
 
 
+@pytest.mark.parametrize("git", [("a" * 40, True), ("b" * 40, False), (None, None)])
+def test_log_records_git_commit_and_dirty_flag(api, monkeypatch, git):
+    monkeypatch.setattr(service, "_git", lambda: git)    # 서버 시작 시점의 git 상태를 가짜로 바꾼다
+    res = api.track(api.post("/search", json={"query": "pytest-api a quiet story", "k": 3}))
+    row = _session_row(res.json()["session_id"])
+    assert row.git_commit == git[0]
+    assert row.model_versions["git_dirty"] is git[1]     # 못 구한 경우는 null로 남긴다(칸 자체는 항상 있다)
+
+
 def test_search_hnsw_option(api):
     with session_scope() as s:
         if not vs.hnsw_index_exists(s):
@@ -200,6 +211,7 @@ def test_similar_excludes_base_work_and_logs_it(api, work):
     body = res.json()
     assert len(body["results"]) == 5 and cid not in [x["content_id"] for x in body["results"]]
     assert body["timings"]["embed_ms"] is None                        # 저장된 벡터를 쓰므로 임베딩 없음
+    assert body["timings"]["total_ms"] >= body["timings"]["search_ms"]
     row = _session_row(body["session_id"])
     assert row.mode == "similar" and row.content_id == cid and row.tokens == 0 and row.n == 5
 

@@ -66,10 +66,22 @@ def index_mode_for(index: str) -> vs.IndexMode:
 
 
 @lru_cache
-def current_commit() -> str | None:
-    """서버가 돌고 있는 코드의 커밋. 기록용이라 처음 한 번만 git으로 확인한다."""
+def _git() -> tuple[str | None, bool | None]:
+    """(커밋, 커밋하지 않은 변경이 있는가). 처음 한 번만 git으로 확인한다.
+
+    한계: **서버를 시작한 시점**의 값이다. 서버를 켠 채로 코드를 고치면(--reload) 실제 코드와 어긋난다.
+    git을 못 쓰는 곳에서는 (None, None).
+    """
     from storysearcher.evaluation.runner import git_state
-    return git_state()[0]
+    return git_state()
+
+
+def current_commit() -> str | None:
+    return _git()[0]
+
+
+def current_dirty() -> bool | None:
+    return _git()[1]
 
 
 @lru_cache
@@ -217,7 +229,7 @@ def log_search(outcome: SearchOutcome) -> str | None:
             ss = SearchSession(
                 query=outcome.query, mode=outcome.mode, content_id=outcome.content_id,
                 translated_query=outcome.translated_query, strategy=STRATEGY, params=outcome.params,
-                model_versions=outcome.model_versions, timings=outcome.timings, tokens=outcome.tokens,
+                model_versions={**outcome.model_versions, "git_dirty": current_dirty()}, timings=outcome.timings, tokens=outcome.tokens,
                 cost_usd=outcome.cost_usd, git_commit=current_commit())
             ss.results = [SearchResult(rank=h.rank, content_id=h.content_id, score=h.similarity) for h in outcome.hits]
             s.add(ss)

@@ -244,11 +244,11 @@ Alembic이 "DB 구조가 어느 버전까지 적용됐는지" 적어 두는 1행
 | translated_query | text | | | 한국어 질의를 번역한 영어 문장(번역했을 때만, 4단계). *추가* |
 | strategy | varchar(64) | ✔ | | 예: baseline |
 | params | jsonb | ✔ | `{}` | k, types, 인덱스 모드(exact/hnsw, ef_search, iterative_scan) |
-| model_versions | jsonb | ✔ | `{}` | 임베딩 모델, 번역 모델·프롬프트 버전 |
+| model_versions | jsonb | ✔ | `{}` | 임베딩 모델, 번역 모델·프롬프트 버전, `git_dirty`(커밋하지 않은 변경이 있었는가, 못 구하면 null) |
 | timings | jsonb | ✔ | `{}` | translate_ms, embed_ms, search_ms, total_ms. 초안의 `latency`를 구간별로 펼친 것 |
 | tokens | int | ✔ | 0 | 질의 임베딩·번역에 쓴 토큰 |
 | cost_usd | float | ✔ | 0 | 추정 비용(USD) |
-| git_commit | varchar(40) | | | 이 코드로 돌렸다는 표시(evaluation_runs와 같은 방식). *추가* |
+| git_commit | varchar(40) | | | 이 코드로 돌렸다는 표시(evaluation_runs와 같은 방식). *추가*. **서버를 시작한 시점**의 HEAD라서, 서버를 켠 채 코드를 고치거나 커밋 전 코드로 돌리면 실제 코드와 다르다. 그 여부는 `model_versions.git_dirty`로 가늠한다(시작 시점 값) |
 | created_at | timestamptz | ✔ | now() | 인덱스 있음(최근 기록 조회) |
 
 ### 3.9 `search_results` — 검색 결과 1줄 (신규, 2026-12-14)

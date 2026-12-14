@@ -44,6 +44,7 @@ class Timings(BaseModel):
     translate_ms: float | None = None   # 번역을 안 했으면 None
     embed_ms: float | None = None       # 작품 기반 검색은 임베딩을 안 하므로 None
     search_ms: float
+    total_ms: float                     # 임베딩·검색을 합친 전체(기록 저장 시간은 제외)
 
 
 class SearchResponse(BaseModel):
